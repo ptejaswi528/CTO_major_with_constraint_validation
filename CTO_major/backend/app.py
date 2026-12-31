@@ -39,8 +39,7 @@ IGNORED_DIRS={
 }
 MAX_PROJECT_FILES=5000
 MAX_EXTRACTED_SIZE=200*1024*1024
-import os
-from flask_cors import CORS
+
 
 allowed_origins = [
     "http://localhost:5173",
