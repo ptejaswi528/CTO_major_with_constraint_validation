@@ -39,16 +39,33 @@ IGNORED_DIRS={
 }
 MAX_PROJECT_FILES=5000
 MAX_EXTRACTED_SIZE=200*1024*1024
+import os
+from flask_cors import CORS
+
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://ai-9fvvsu4a7-ai-cto1.vercel.app",
+    "https://ai-bixxfllt2-ai-cto1.vercel.app"
+]
+
+frontend_url = os.getenv("FRONTEND_URL")
+if frontend_url:
+    allowed_origins.extend(
+        origin.strip() for origin in frontend_url.split(",")
+    )
+
 CORS(
     app,
     resources={
         r"/api/*": {
-            "origins": [
-                "http://localhost:5173",
-                "http://127.0.0.1:5173"
-            ]
+            "origins": list(set(allowed_origins))
         }
-    })
+    },
+    supports_credentials=True,
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"]
+)
 
 jwt=JWTManager(app)
 app.register_blueprint(auth_bp,url_prefix="/api/auth")
