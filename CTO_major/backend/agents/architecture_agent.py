@@ -12,21 +12,22 @@ def architecture_agent(state):
         requirements = state.get("requirements", {})
         tech_rankings = state.get("tech_rankings", [])
 
+        # Generate architecture
         architecture = generate_architecture(
             requirements,
             tech_rankings
         )
 
+        # Generate database schema
         database_schema = generate_database_schema(
-            requirements,
-            tech_rankings
-        )
-
-        diagrams = generate_mermaid_diagrams(
             requirements,
             architecture
         )
 
+        # Generate three architecture diagrams
+        diagrams = generate_mermaid_diagrams(architecture)
+
+        # Generate ER diagram
         er_diagram = generate_er_diagram(database_schema)
 
         print("[Architecture Agent] Completed successfully")
