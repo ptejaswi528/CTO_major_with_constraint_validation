@@ -1,19 +1,83 @@
-import os 
-import json 
-from google import genai 
+
+import os
+import json
+import time
+
+from google import genai
 from google.genai import types
 from dotenv import load_dotenv
-load_dotenv()
-def generate_architecture(requirements,tech_rankings):
-    client=genai.Client(
-        api_key=os.getenv("GEMINI_API_KEY")
 
-    )
-    project_data={
-        "requirements":requirements,
-        "tech_rankings":tech_rankings
+load_dotenv()
+
+PRIMARY_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gemini-3.5-flash"
+
+
+def is_temporary_error(error):
+    message = str(error).upper()
+
+    return any(code in message for code in [
+        "503",
+        "UNAVAILABLE",
+        "429",
+        "RESOURCE_EXHAUSTED",
+        "500",
+        "502",
+        "504",
+        "INTERNAL",
+        "DEADLINE_EXCEEDED"
+    ])
+
+
+def generate_with_retry(client, model, prompt):
+    for attempt in range(3):
+        try:
+            print(
+                f"[Architecture Generator] "
+                f"{model} - attempt {attempt + 1}/3"
+            )
+
+            response = client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.2
+                )
+            )
+
+            if not response.text:
+                raise ValueError("Empty architecture response from Gemini.")
+
+            return json.loads(response.text)
+
+        except Exception as error:
+            if not is_temporary_error(error):
+                raise
+
+            if attempt < 2:
+                wait_time = 2 ** (attempt + 1)
+                print(f"[Architecture Generator] Retrying in {wait_time}s")
+                time.sleep(wait_time)
+            else:
+                raise
+
+
+def generate_architecture(requirements, tech_rankings):
+
+    api_key = os.getenv("GEMINI_API_KEY")
+
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing.")
+
+    client = genai.Client(api_key=api_key)
+
+    project_data = {
+        "requirements": requirements,
+        "tech_rankings": tech_rankings
     }
-    prompt=f"""
+
+    prompt = f"""
     You are a senior software architect.
 
     Analyze this project information:
@@ -50,63 +114,31 @@ def generate_architecture(requirements,tech_rankings):
         "deployment_overview": "string"
     }}
     """
-    response=client.models.generate_content(
-        model="gemini-3.1-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.2
 
+    try:
+        result = generate_with_retry(
+            client,
+            PRIMARY_MODEL,
+            prompt
         )
-    )
-    return json.loads(response.text)
 
+        print("[Architecture Generator] Primary model succeeded.")
+        return result
 
+    except Exception as primary_error:
+        if not is_temporary_error(primary_error):
+            raise
 
+        print(
+            "[Architecture Generator] Primary model unavailable. "
+            "Trying fallback model."
+        )
 
+        result = generate_with_retry(
+            client,
+            FALLBACK_MODEL,
+            prompt
+        )
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+        print("[Architecture Generator] Fallback model succeeded.")
+        return result
