@@ -28,8 +28,8 @@ export default function NewProject() {
         form.append("currency", currency);
         form.append("deadline_days", deadlineDays);
         form.append("team_size", teamSize);
-        response = await axios.post(`${API_BASE_URL}/cto/analyze-upload`, form);
-      } else response = await axios.post(`${API_BASE_URL}/cto/analyze`, {
+        response = await axios.post(`${API_BASE_URL}/api/cto/analyze-upload`, form);
+      } else response = await axios.post(`${API_BASE_URL}/api/cto/analyze`, {
         srs_text: text, budget, currency, deadline_days: deadlineDays, team_size: teamSize
       });
       if (response.data.execution_status !== "planning_completed") throw new Error("The CTO workflow did not complete successfully.");

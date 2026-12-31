@@ -131,7 +131,7 @@ export default function CTOChatbot({ projectContext }) {
 
     try {
       const response = await axios.post(
-        `${API_BASE_URL}/cto/chat`,
+        `${API_BASE_URL}/api/cto/chat`,
         {
           message,
           history,

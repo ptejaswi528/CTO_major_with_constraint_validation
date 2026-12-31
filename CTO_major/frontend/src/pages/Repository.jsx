@@ -36,7 +36,7 @@ export default function Repository() {
     folderFiles.forEach((item) => form.append("files", item, item.webkitRelativePath || item.name));
     setLoading(true); setError(""); setRepository(null);
     try {
-      const response = await axios.post(`${API_BASE_URL}/project/inspect`, form, {
+      const response = await axios.post(`${API_BASE_URL}/api/project/inspect`, form, {
         headers: { "Content-Type": "multipart/form-data" },
         timeout: 300000,
       });
