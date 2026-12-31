@@ -21,7 +21,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    axios.get(`${API_BASE_URL}/cto/history`).then((response) => { if (active) setHistory(response.data.items || []); })
+    axios.get(`${API_BASE_URL}/api/cto/history`).then((response) => { if (active) setHistory(response.data.items || []); })
       .catch((error) => { if (active) setHistoryError(error.response?.data?.error || "History is temporarily unavailable."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

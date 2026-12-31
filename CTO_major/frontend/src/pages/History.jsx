@@ -25,7 +25,7 @@ export default function History() {
   const load = async () => {
     setLoading(true); setError("");
     try {
-      const response = await axios.get(`${API_BASE_URL}/cto/history`);
+      const response = await axios.get(`${API_BASE_URL}/api/cto/history`);
       setItems(response.data.items || []);
     } catch (e) {
       setError(e.response?.data?.error || "Could not load history. Check your backend and MongoDB connection.");

@@ -39,26 +39,16 @@ IGNORED_DIRS={
 }
 MAX_PROJECT_FILES=5000
 MAX_EXTRACTED_SIZE=200*1024*1024
-
-
-allowed_origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "https://ai-9fvvsu4a7-ai-cto1.vercel.app",
-    "https://ai-bixxfllt2-ai-cto1.vercel.app"
-]
-
-frontend_url = os.getenv("FRONTEND_URL")
-if frontend_url:
-    allowed_origins.extend(
-        origin.strip() for origin in frontend_url.split(",")
-    )
-
 CORS(
     app,
     resources={
-        r"/api/*": {
-            "origins": list(set(allowed_origins))
+        r"/*": {
+            "origins": [
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "https://ai-9fvvsu4a7-ai-cto1.vercel.app",
+                "https://ai-bixxfllt2-ai-cto1.vercel.app"
+            ]
         }
     },
     supports_credentials=True,
