@@ -38,7 +38,7 @@ export default function History() {
   const openItem = async (item) => {
     setOpening(item.id); setError("");
     try {
-      const response = await axios.get(`${API}/cto/history/${item.id}`);
+      const response = await axios.get(`${API_BASE_URL}/api/cto/history/${item.id}`);
       const payload = response.data.payload || {};
       if (item.type === "srs_analysis") { setAnalysis(payload); navigate("/requirements"); }
       else if (item.type === "repository_analysis") { setRepository(payload); navigate("/repository"); }
@@ -51,7 +51,7 @@ export default function History() {
   const removeItem = async (item) => {
     if (!window.confirm(`Delete “${item.title}” from history?`)) return;
     try {
-      await axios.delete(`${API}/cto/history/${item.id}`);
+      await axios.delete(`${API_BASE_URL}/api/cto/history/${item.id}`);
       setItems((current) => current.filter((entry) => entry.id !== item.id));
     } catch (e) { setError(e.response?.data?.error || "Could not delete this item."); }
   };
