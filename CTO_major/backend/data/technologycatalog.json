@@ -1,0 +1,123 @@
+
+{
+  "frontend": [
+    {
+      "name": "React",
+      "type": "Frontend Framework",
+      "advantages": [
+        "Reusable components",
+        "Large ecosystem",
+        "Suitable for interactive dashboards"
+      ],
+      "disadvantages": [
+        "Requires additional libraries",
+        "Learning curve for beginners"
+      ],
+      "use_cases": ["Dashboards", "Web applications"]
+    },
+    {
+      "name": "Angular",
+      "type": "Frontend Framework",
+      "advantages": [
+        "Structured architecture",
+        "Built-in tools",
+        "TypeScript support"
+      ],
+      "disadvantages": [
+        "Steeper learning curve",
+        "More complex setup"
+      ],
+      "use_cases": ["Enterprise applications"]
+    }
+  ],
+  "backend": [
+    {
+      "name": "Flask",
+      "type": "Python Backend Framework",
+      "advantages": [
+        "Lightweight",
+        "Easy API development",
+        "Python ecosystem integration"
+      ],
+      "disadvantages": [
+        "Many features require extensions",
+        "Architecture needs to be designed"
+      ],
+      "use_cases": ["REST APIs", "AI applications"]
+    },
+    {
+      "name": "Django",
+      "type": "Python Backend Framework",
+      "advantages": [
+        "Built-in authentication",
+        "ORM support",
+        "Admin interface"
+      ],
+      "disadvantages": [
+        "Heavier framework",
+        "More conventions to learn"
+      ],
+      "use_cases": ["Enterprise applications", "Content platforms"]
+    },
+    {
+      "name": "FastAPI",
+      "type": "Python Backend Framework",
+      "advantages": [
+        "Automatic API documentation",
+        "Asynchronous support",
+        "Type validation"
+      ],
+      "disadvantages": [
+        "Requires understanding of async programming",
+        "Additional setup for some features"
+      ],
+      "use_cases": ["REST APIs", "Machine learning services"]
+    }
+  ],
+  "database": [
+    {
+      "name": "MongoDB",
+      "type": "NoSQL Database",
+      "advantages": [
+        "Flexible document structure",
+        "Easy JSON integration",
+        "Schema flexibility"
+      ],
+      "disadvantages": [
+        "Joins are less straightforward",
+        "Data consistency requires careful design"
+      ],
+      "use_cases": ["Document-oriented applications"]
+    },
+    {
+      "name": "PostgreSQL",
+      "type": "Relational Database",
+      "advantages": [
+        "Strong relational capabilities",
+        "ACID transactions",
+        "Advanced SQL support"
+      ],
+      "disadvantages": [
+        "Requires schema design",
+        "Schema changes may need migrations"
+      ],
+      "use_cases": ["Transactional systems", "Relational applications"]
+    }
+  ],
+  "ai_ml": [
+    {
+      "name": "Google Gemini API",
+      "type": "Large Language Model API",
+      "advantages": [
+        "Natural language understanding",
+        "Structured output support",
+        "Easy API integration"
+      ],
+      "disadvantages": [
+        "API usage limits",
+        "External API dependency"
+      ],
+      "use_cases": ["Requirement analysis", "AI recommendations"]
+    }
+  ]
+}

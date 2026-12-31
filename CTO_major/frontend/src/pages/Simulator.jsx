@@ -1,0 +1,53 @@
+import React, { useState } from "react";
+import axios from "axios";
+import { Link } from "react-router-dom";
+import PageHeader from "../components/PageHeader";
+import { useWorkspace } from "../context/WorkspaceContext";
+
+const list = (items) => Array.isArray(items) ? items : [];
+function BulletSection({ title, items, empty = "No items returned." }) {
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-sm font-extrabold text-slate-900">{title}</h3>{list(items).length ? <ul className="mt-3 list-disc space-y-2 pl-5 text-xs leading-5 text-slate-600">{items.map((item,i)=><li key={i}>{typeof item === "string" ? item : <><strong>{item.priority ? `${item.priority}: ` : ""}{item.action || item.risk || item.phase || ""}</strong>{item.reason || item.mitigation || item.impact || item.recommendation ? ` — ${item.reason || item.mitigation || item.impact || item.recommendation}` : ""}</>}</li>)}</ul> : <p className="mt-3 text-xs text-slate-400">{empty}</p>}</section>;
+}
+
+export default function Simulator() {
+  const { analysis, simulation, setSimulation } = useWorkspace();
+  const [developers,setDevelopers]=useState(2);
+  const [days,setDays]=useState(60);
+  const [budget,setBudget]=useState("Limited");
+  const [result,setResult]=useState(simulation || null);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  const run=async()=>{
+    if(!analysis){setError("Run a project analysis first, or reopen an SRS analysis from History.");return;}
+    if(Number(developers)<1 || Number(days)<1){setError("Team size and deadline must be at least 1.");return;}
+    setLoading(true);setError("");
+    try{
+      const response=await axios.post("http://127.0.0.1:5000/api/cto/simulate",{baseline:analysis,constraints:{developers:Number(developers),deadline_days:Number(days),budget}});
+      setResult(response.data.simulation);setSimulation(response.data.simulation);
+    }catch(e){setError(e.response?.data?.error||"Simulation failed. Check the backend log and try again.");}
+    finally{setLoading(false);}
+  };
+  const decision=result?.decision_analysis||{};
+  const feasibility=decision.feasibility_assessment||{};
+  const capacity=result?.capacity_analysis||{};
+  const technology=decision.technology_impact||{};
+  const architecture=decision.architecture_impact||{};
+  const revisedTasks=result?.revised_project_plan?.project_tasks||[];
+  return <div className="space-y-5">
+    <PageHeader title="What-if decision simulator" description="Test a smaller team, tighter deadline or limited budget and see how the delivery plan should change." />
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"><div className="grid gap-4 sm:grid-cols-3"><label className="text-xs font-semibold text-slate-600">Available developers<input type="number" min="1" max="100" value={developers} onChange={e=>setDevelopers(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm" /></label><label className="text-xs font-semibold text-slate-600">Delivery deadline (days)<input type="number" min="1" value={days} onChange={e=>setDays(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm" /></label><label className="text-xs font-semibold text-slate-600">Budget constraint<select value={budget} onChange={e=>setBudget(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm"><option>Limited</option><option>Moderate</option><option>Flexible</option></select></label></div><div className="mt-5 flex flex-wrap items-center gap-3"><button onClick={run} disabled={loading||!analysis} className="rounded-xl bg-violet-600 px-5 py-3 text-xs font-bold text-white hover:bg-violet-700 disabled:opacity-50">{loading?"Evaluating scenario…":"Run decision simulation →"}</button>{!analysis&&<Link to="/history" className="text-xs font-bold text-violet-700">Restore a project from History</Link>}</div>{error&&<p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}</section>
+    {result && <div className="space-y-4">
+      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-5 text-white"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wider text-violet-300">CTO scenario verdict</p><h2 className="mt-2 text-xl font-extrabold">{feasibility.status || capacity.feasibility || "Assessment generated"}</h2></div><span className="rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-bold text-slate-200">{feasibility.confidence ? `${feasibility.confidence} confidence` : "Indicative estimate"}</span></div><p className="mt-3 text-sm leading-6 text-slate-300">{decision.impact_summary || feasibility.reason || "Review the decision details below."}</p><p className="mt-3 text-xs leading-5 text-slate-400">{feasibility.reason}</p></section>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Available capacity",`${capacity.available_capacity_hours ?? "—"} hrs`],["Estimated effort",`${result.baseline_metrics?.estimated_effort_hours ?? "—"} hrs`],["Capacity utilization",`${capacity.capacity_utilization_percent ?? "—"}%`],["Capacity shortage",`${capacity.capacity_shortage_hours ?? 0} hrs`]].map(([label,value])=><div key={label} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-2 text-xl font-extrabold text-slate-900">{value}</p></div>)}</section>
+      {capacity.calculation_basis&&<p className="text-[10px] leading-5 text-slate-400">Calculation basis: {capacity.calculation_basis}</p>}
+      <div className="grid gap-4 xl:grid-cols-2"><BulletSection title="What changes from the baseline" items={decision.key_changes} /><BulletSection title="Recommended actions" items={decision.recommended_actions} /></div>
+      <div className="grid gap-4 xl:grid-cols-2"><section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-sm font-extrabold text-slate-900">Technology decision</h3><p className="mt-2 text-xs font-bold text-violet-700">{technology.recommendation || "Review"} · {technology.current_technology || "Current stack"}</p><p className="mt-2 text-xs leading-5 text-slate-600">{technology.reason || "No technology rationale returned."}</p>{technology.alternative_technologies?.length>0&&<p className="mt-3 text-xs text-slate-600"><strong>Alternatives:</strong> {technology.alternative_technologies.join(", ")}</p>}<div className="mt-3 grid gap-3 sm:grid-cols-2"><div><p className="text-[10px] font-bold uppercase text-emerald-700">Advantages</p><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-600">{list(technology.advantages).map((x,i)=><li key={i}>{x}</li>)}</ul></div><div><p className="text-[10px] font-bold uppercase text-amber-700">Disadvantages</p><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-600">{list(technology.disadvantages).map((x,i)=><li key={i}>{x}</li>)}</ul></div></div></section>
+      <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-sm font-extrabold text-slate-900">Architecture decision</h3><p className="mt-2 text-xs font-bold text-violet-700">{architecture.recommendation || "Review"}</p><p className="mt-2 text-xs leading-5 text-slate-600">{architecture.reason || "No architecture rationale returned."}</p>{architecture.suggested_architecture&&<p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-700"><strong>Suggested approach:</strong> {architecture.suggested_architecture}</p>}</section></div>
+      <div className="grid gap-4 xl:grid-cols-2"><section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-sm font-extrabold text-slate-900">Feature trade-offs</h3>{[["Prioritize",decision.feature_tradeoffs?.prioritize], ["Simplify",decision.feature_tradeoffs?.simplify], ["Postpone",decision.feature_tradeoffs?.postpone]].map(([title,items])=><div key={title} className="mt-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{title}</p><ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-5 text-slate-600">{list(items).map((x,i)=><li key={i}>{typeof x==="string"?x:JSON.stringify(x)}</li>)}</ul>{!items?.length&&<p className="mt-1 text-xs text-slate-400">No items listed.</p>}</div>)}</section><BulletSection title="Delivery risks and mitigations" items={decision.risks} /></div>
+      {decision.phase_impact?.length>0&&<section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-sm font-extrabold text-slate-900">Impact by project phase</h3><div className="mt-3 grid gap-3 md:grid-cols-2">{decision.phase_impact.map((phase,i)=><article key={i} className="rounded-xl bg-slate-50 p-3"><p className="text-xs font-bold text-slate-800">{phase.phase}</p><p className="mt-1 text-xs leading-5 text-slate-600">{phase.impact}</p><p className="mt-2 text-xs leading-5 text-violet-800"><strong>Action:</strong> {phase.recommendation}</p></article>)}</div></section>}
+      {revisedTasks.length>0&&<section className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold text-slate-900">Revised delivery plan</h3><p className="mt-1 text-xs text-slate-500">{revisedTasks.length} tasks in the adjusted plan</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">Adaptive plan generated</span></div><div className="mt-3 divide-y divide-slate-100">{revisedTasks.map((task,i)=><div key={task.task_id||i} className="py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-slate-800">{task.task_id} · {task.title}</p><span className="text-[10px] text-slate-500">{task.estimated_duration_days} days · {task.priority}</span></div><p className="mt-1 text-xs leading-5 text-slate-600">{task.description}</p></div>)}</div></section>}
+      {decision.questions_for_project_owner?.length>0&&<BulletSection title="Decisions still needed from the project owner" items={decision.questions_for_project_owner} />}
+      <section className="rounded-2xl border border-violet-100 bg-violet-50 p-5"><h3 className="text-sm font-extrabold text-violet-950">Final CTO recommendation</h3><p className="mt-2 text-sm leading-6 text-violet-900">{decision.cto_decision || "Review the risks, capacity and revised plan before committing to this scenario."}</p></section>
+    </div>}
+  </div>;
+}

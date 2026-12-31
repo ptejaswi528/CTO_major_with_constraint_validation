@@ -1,0 +1,12 @@
+{
+    "er_diagram": "erDiagram\n    users ||--|| students : \"is\"\n    students ||--o{ marks : \"has\"\n\n    users {\n        UUID user_id PK\n        VARCHAR(50) username\n        VARCHAR(255) email\n        VARCHAR(20) role\n    }\n\n    students {\n        UUID student_id PK, FK\n        VARCHAR(100) full_name\n    }\n\n    marks {\n        SERIAL mark_id PK\n        UUID student_id FK\n        VARCHAR(100) subject_name\n        DECIMAL(5,2) score\n    }",
+    "entities": [
+        "users",
+        "students",
+        "marks"
+    ],
+    "relationships": [
+        "Every student is a user in the system.",
+        "A student can have multiple subject marks."
+    ]
+}

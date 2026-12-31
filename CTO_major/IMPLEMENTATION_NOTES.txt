@@ -1,0 +1,24 @@
+AI VIRTUAL CTO - FRONTEND REWORK
+
+WHAT CHANGED
+- Replaced the single long dashboard with separate routes: Overview, New Project, Repository Analysis, Requirements, Technology, Architecture, Planning and What-if Simulator.
+- Added a persistent AI Virtual CTO chat panel on the right side of every authenticated workspace page. On narrow screens, use the Ask CTO button in the top navigation.
+- Added PDF/DOCX SRS upload UI and the backend endpoint POST /api/cto/analyze-upload. Pasted SRS text still uses POST /api/cto/analyze.
+- Connected the existing project ZIP inspection endpoint POST /api/project/inspect to a repository upload page.
+- Added per-diagram PNG/JPG export and zoom controls to generated Mermaid diagrams.
+- Added shared in-session workspace state so analysis results remain available while navigating between pages.
+
+RUN
+1. Start the backend from the backend folder using the existing virtual environment and: py app.py
+2. In a second terminal, enter frontend and run: npm install
+3. Start frontend: npm run dev
+4. Open http://localhost:5173
+
+SECURITY
+- This source package intentionally excludes all .env files, virtual environments, node_modules, .git data and Python bytecode.
+- Create/restore backend/.env locally with your own credentials. Never upload or commit it.
+- The original uploaded archive contained backend/.env. If it held real credentials, rotate those credentials before continuing.
+
+NOTES
+- SRS and repository results are held in browser app memory while navigating. Refreshing the browser clears the current workspace state.
+- Login/register still depend on the existing MongoDB Atlas connection. The previously reported MongoDB TLS handshake failure is separate from these UI changes and must be resolved in the Atlas/network configuration before fresh authentication requests can succeed.

@@ -1,0 +1,3509 @@
+{
+  "message": "Project uploaded and inspected successfully.",
+  "project_analysis": {
+    "ai_code_analysis": {
+      "analysis_status": "completed",
+      "analyzed_files": [
+        "CTO_major/backend/app.py",
+        "CTO_major/frontend/src/App.jsx",
+        "CTO_major/frontend/src/main.jsx",
+        "CTO_major/backend/agents/architecture_agent.py",
+        "CTO_major/backend/agents/cto_supervisor.py",
+        "CTO_major/backend/agents/planning_agent.py",
+        "CTO_major/backend/agents/requirement_agent.py",
+        "CTO_major/backend/agents/technology_agent.py",
+        "CTO_major/backend/config.py",
+        "CTO_major/backend/graph/state.py",
+        "CTO_major/backend/graph/workflow.py",
+        "CTO_major/backend/list_models.py",
+        "CTO_major/backend/models/cto_schemas.py",
+        "CTO_major/backend/models/user.py",
+        "CTO_major/backend/routes/auth.py",
+        "CTO_major/backend/services/architecture_generator.py",
+        "CTO_major/backend/services/architecture_recommender.py",
+        "CTO_major/backend/services/database_schema_generator.py",
+        "CTO_major/backend/services/decision_simulator.py",
+        "CTO_major/backend/services/document_parser.py",
+        "CTO_major/backend/services/dynamic_evaluator.py",
+        "CTO_major/backend/services/er_diagram_generator.py",
+        "CTO_major/backend/services/llm_service.py",
+        "CTO_major/backend/services/mermaid_generator.py",
+        "CTO_major/backend/services/planning_generator.py"
+      ],
+      "batch_results": [
+        {
+          "code_quality": {
+            "assessment": "Fair, but requires refactoring for production standards.",
+            "strengths": [
+              "Use of centralized configuration (Config class).",
+              "Consistent use of Blueprints for route organization.",
+              "Reasonable path sanitization logic in ZIP handling."
+            ],
+            "weaknesses": [
+              "Inconsistent logging (mixing print statements with standard error handling).",
+              "Lack of type hinting, reducing maintainability in complex agent interactions.",
+              "Hardcoded paths and file-based state persistence."
+            ]
+          },
+          "error_handling": {
+            "assessment": "Basic, with some risky exposure.",
+            "weaknesses": [
+              "Global use of `except Exception as e` which catches everything and exposes raw error messages to the client API response (e.g., in /api/project/inspect and /api/cto/analyze).",
+              "Lack of specific custom exceptions for business logic failures, relying instead on generic ValueError messages."
+            ]
+          },
+          "findings": [
+            {
+              "category": "Security",
+              "evidence": "app.run(debug=True,port=5000)",
+              "file": "CTO_major/backend/app.py",
+              "issue": "Debug mode enabled in production-ready block",
+              "recommendation": "Set debug=False in production. Use environment variables to toggle debug mode.",
+              "severity": "Critical"
+            },
+            {
+              "category": "Error Handling",
+              "evidence": "return jsonify({'error': 'Project inspection failed.', 'details': str(e)}), 500",
+              "file": "CTO_major/backend/app.py",
+              "issue": "Exposure of internal error details to API clients",
+              "recommendation": "Log the full exception on the server side using the 'logging' module and return a sanitized, user-friendly error message to the client.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Code Quality",
+              "evidence": "print('[Project Inspection Error]', str(e))",
+              "file": "CTO_major/backend/app.py",
+              "issue": "Mixed logging styles",
+              "recommendation": "Replace all print statements with a properly configured logging.getLogger() instance to allow for standard log rotation and levels.",
+              "severity": "Low"
+            },
+            {
+              "category": "Code Quality",
+              "evidence": "return {..., 'execution_status': 'failed', 'errors': state.get('errors', []) + [f'Architecture Agent:{str(e)}']}",
+              "file": "CTO_major/backend/agents/architecture_agent.py",
+              "issue": "Silent failures in agent workflow",
+              "recommendation": "Use a formal state machine or status tracking mechanism rather than aggregating errors in a list, which can grow unbounded if workflows cycle.",
+              "severity": "Medium"
+            }
+          ],
+          "performance": {
+            "assessment": "Functionally acceptable for small workloads; potential bottleneck with large LLM-based workflows.",
+            "concerns": [
+              "Synchronous execution of multi-agent workflows will block the Flask event loop for extended periods, potentially leading to request timeouts.",
+              "The project inspection logic processes ZIP files entirely in memory (via temp files), which might exceed resource limits on high-concurrency environments."
+            ]
+          },
+          "recommendations": [
+            {
+              "affected_files": [
+                "CTO_major/backend/app.py"
+              ],
+              "description": "Never run a web application with debug=True in an environment that is reachable by the public internet.",
+              "priority": "High",
+              "title": "Disable Flask Debug Mode"
+            },
+            {
+              "affected_files": [
+                "CTO_major/backend/app.py",
+                "CTO_major/backend/agents/architecture_agent.py"
+              ],
+              "description": "Transition from print statements to the Python 'logging' library to capture error context appropriately without leaking details via API responses.",
+              "priority": "Medium",
+              "title": "Implement Centralized Logging"
+            },
+            {
+              "affected_files": [
+                "CTO_major/backend/app.py"
+              ],
+              "description": "Given that LLM-based agent workflows are high-latency, move the analysis tasks to a background task queue (e.g., Celery) to prevent blocking the Flask main thread.",
+              "priority": "Medium",
+              "title": "Async Workflow Execution"
+            }
+          ],
+          "security": {
+            "assessment": "Needs improvement to be deployment-ready.",
+            "risks": [
+              "debug=True is enabled in app.py, which is a major security risk as it allows arbitrary code execution in case of an error.",
+              "The file inspection logic in inspect_project_zip uses local disk I/O; although path traversal is addressed, it could lead to DoS if many simultaneous users upload large archives.",
+              "Potential for SSRF or path disclosure via error messages returned in JSON."
+            ]
+          },
+          "summary": "The codebase implements a Flask-based backend orchestrating multi-agent workflows for software architectural analysis. While the logic for workflow management and file processing is structured, there are significant concerns regarding production-readiness, specifically in error handling, debug configuration, and security of file operations.",
+          "testing": {
+            "assessment": "No test coverage is visible in the provided files.",
+            "gaps": [
+              "No unit tests for agent state transitions.",
+              "No integration tests for the ZIP file extraction logic or path validation.",
+              "Missing mock objects for external LLM/Service calls in agents."
+            ]
+          }
+        },
+        {
+          "code_quality": {
+            "assessment": "Fair",
+            "strengths": [
+              "Clear modular separation between agents and services",
+              "Uses Type Hinting and TypedDict for state management",
+              "Utilizes Pydantic schemas for data integrity"
+            ],
+            "weaknesses": [
+              "Deeply nested dictionary access prone to KeyError",
+              "Redundant code blocks and print statements used for logging",
+              "Inconsistent exception handling strategies"
+            ]
+          },
+          "error_handling": {
+            "assessment": "Weak",
+            "weaknesses": [
+              "Broad 'except Exception' blocks swallow stack traces",
+              "Error recovery is limited to returning an 'errors' list, lacking transactional rollback capability",
+              "Missing validation for config loading (e.g., if env variables are empty)"
+            ]
+          },
+          "findings": [
+            {
+              "category": "Code Quality",
+              "evidence": "The code checks 'development_phases' twice before and after printing the project plan.",
+              "file": "CTO_major/backend/agents/planning_agent.py",
+              "issue": "Code duplication and redundant validation",
+              "recommendation": "Remove the redundant validation block and consolidate Pydantic validation steps.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Performance",
+              "evidence": "time.sleep(wait_time) is used inside the call_with_retry function.",
+              "file": "CTO_major/backend/agents/technology_agent.py",
+              "issue": "Synchronous blocking sleep in retries",
+              "recommendation": "If this runs in an async environment, use 'await asyncio.sleep(wait_time)' instead of blocking the thread.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Code Quality",
+              "evidence": "The code creates an assignment map but iterates over the tasks list repeatedly inside the planning_agent.",
+              "file": "CTO_major/backend/agents/planning_agent.py",
+              "issue": "Inefficient lookups",
+              "recommendation": "Use a single pass or join logic to map assignments.",
+              "severity": "Low"
+            },
+            {
+              "category": "Security",
+              "evidence": "Config class simply pulls os.getenv without checking if keys are present.",
+              "file": "CTO_major/backend/config.py",
+              "issue": "Missing validation of environment variables",
+              "recommendation": "Use Pydantic Settings or a custom check to raise an error if critical keys like GEMINI_API_KEY are missing on startup.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Error Handling",
+              "evidence": "except Exception as e: print(...) returns 'failed' status but logs potentially stack-trace-sensitive info as simple strings.",
+              "file": "CTO_major/backend/agents/requirement_agent.py",
+              "issue": "Broad Exception catching",
+              "recommendation": "Use structured logging and catch specific exceptions (e.g., ValidationError, ConnectionError) to distinguish between business logic failures and transient system errors.",
+              "severity": "Medium"
+            }
+          ],
+          "performance": {
+            "assessment": "Good",
+            "concerns": [
+              "Retries in `technology_agent.py` use synchronous `time.sleep`, which blocks the entire event loop if integrated into an async framework",
+              "The `planning_agent.py` performs manual list-to-map transformations inside a loop, which could be optimized"
+            ]
+          },
+          "recommendations": [
+            {
+              "affected_files": [
+                "CTO_major/backend/agents/planning_agent.py",
+                "CTO_major/backend/agents/requirement_agent.py",
+                "CTO_major/backend/agents/technology_agent.py"
+              ],
+              "description": "Replace print statements with the standard 'logging' module to support log levels (INFO, DEBUG, ERROR) and prevent sensitive data leakage.",
+              "priority": "High",
+              "title": "Implement Structured Logging"
+            },
+            {
+              "affected_files": [
+                "CTO_major/backend/config.py"
+              ],
+              "description": "Validate that required environment variables are set during application initialization to prevent runtime failures during agent execution.",
+              "priority": "Medium",
+              "title": "Fail-Fast Configuration"
+            }
+          ],
+          "security": {
+            "assessment": "Acceptable",
+            "risks": [
+              "Secrets management relies on environment variables without validation (fail-fast)",
+              "Generic error handling might leak system details in logs if not carefully sanitized"
+            ]
+          },
+          "summary": "The inspected codebase consists of orchestration agents for a CTO-centric AI application. It relies on Pydantic for data validation and custom service calls. While the logic is modular, it exhibits significant fragility in error handling and logging, lacks defensive coding for dictionary access, and contains redundant logic.",
+          "testing": {
+            "assessment": "Poor",
+            "gaps": [
+              "No visible unit test framework integration",
+              "Hardcoded string messages make testing output brittle",
+              "No evidence of property-based testing for Pydantic models"
+            ]
+          }
+        },
+        {
+          "code_quality": {
+            "assessment": "Moderate, with inconsistent formatting and cleanup issues.",
+            "strengths": [
+              "Use of Pydantic for data validation.",
+              "Modular architecture separating concerns (models, routes, workflow)."
+            ],
+            "weaknesses": [
+              "Presence of commented-out debug code in production-ready files (workflow.py).",
+              "Inconsistent PEP8 compliance (spacing, indentation)."
+            ]
+          },
+          "error_handling": {
+            "assessment": "Weak; relies on generic error catching.",
+            "weaknesses": [
+              "In `find_user_by_id`, the bare `except Exception:` clause masks potential database connection or connectivity errors.",
+              "Lack of logging: errors are returned as strings or ignored, making production troubleshooting difficult."
+            ]
+          },
+          "findings": [
+            {
+              "category": "Code Quality",
+              "evidence": "Multiple print statements and commented-out debugging code are present in routing functions.",
+              "file": "CTO_major/backend/graph/workflow.py",
+              "issue": "Dead/Debug code",
+              "recommendation": "Remove all debug prints. Use a proper logging library (e.g., Python's `logging` module) if tracing is required.",
+              "severity": "Low"
+            },
+            {
+              "category": "Error Handling",
+              "evidence": "In `find_user_by_id`, `except Exception:` returns `None` regardless of the root cause.",
+              "file": "CTO_major/backend/models/user.py",
+              "issue": "Silencing exceptions",
+              "recommendation": "Catch specific database exceptions (e.g., `PyMongoError`) and log the actual error; do not default to returning None as it obscures infrastructure issues.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Security",
+              "evidence": "User-provided email from `data.get('email')` is passed directly into MongoDB filter queries in `find_user_by_email`.",
+              "file": "CTO_major/backend/routes/auth.py",
+              "issue": "Potential NoSQL Injection",
+              "recommendation": "Validate the email string format using a library like `email-validator` before passing it to the database driver.",
+              "severity": "High"
+            }
+          ],
+          "performance": {
+            "assessment": "Generally efficient, but database connection handling could be optimized.",
+            "concerns": [
+              "MongoClient initialization at the module level is standard but should be monitored for connection pooling limits in high-concurrency environments."
+            ]
+          },
+          "recommendations": [
+            {
+              "affected_files": [
+                "CTO_major/backend/graph/workflow.py"
+              ],
+              "description": "Replace print-based debugging with standard `logging` for better observability in production.",
+              "priority": "High",
+              "title": "Implement Centralized Logging"
+            },
+            {
+              "affected_files": [
+                "CTO_major/backend/routes/auth.py"
+              ],
+              "description": "Add password strength validation (length, character variety) and sanitize input data before DB interaction.",
+              "priority": "Medium",
+              "title": "Enhance Security Validations"
+            },
+            {
+              "affected_files": [
+                "CTO_major/backend/models/user.py"
+              ],
+              "description": "Replace generic catch-all blocks with specific exception handling to allow for proper debugging.",
+              "priority": "Low",
+              "title": "Refactor Database Exception Handling"
+            }
+          ],
+          "security": {
+            "assessment": "Functionally correct for password hashing, but lacks critical input sanitization and protection.",
+            "risks": [
+              "Potential for NoSQL injection: email input in auth routes is passed directly to queries.",
+              "Lack of rate limiting on login/register endpoints.",
+              "Missing password complexity requirements."
+            ]
+          },
+          "summary": "The inspected codebase consists of a Flask authentication module, Pydantic data schemas, a LangGraph workflow orchestrator, and a utility script for model listing. While the business logic is functional, there are concerns regarding security configuration, error handling in database operations, and maintenance of legacy debugging code.",
+          "testing": {
+            "assessment": "Insufficient; no test files or logic visible in provided source.",
+            "gaps": [
+              "No unit tests for the LangGraph state transitions.",
+              "No integration tests for authentication flows.",
+              "No schema validation tests."
+            ]
+          }
+        },
+        {
+          "code_quality": {
+            "assessment": "Fair, but relies heavily on implicit LLM output structures without robust schema enforcement.",
+            "strengths": [
+              "Clear modular separation of services.",
+              "Functional implementation of project simulation logic."
+            ],
+            "weaknesses": [
+              "Tight coupling to the Google GenAI SDK.",
+              "Heavy reliance on unstructured text prompts for complex data structures."
+            ]
+          },
+          "error_handling": {
+            "assessment": "Insufficient; assumes external API responses are always valid JSON.",
+            "weaknesses": [
+              "No handling for API timeouts or rate limiting (HTTP 429).",
+              "Minimal validation of LLM output content beyond basic structure."
+            ]
+          },
+          "findings": [
+            {
+              "category": "Security",
+              "evidence": "The function accepts 'file_path' and passes it directly to file handling libraries without sanitization.",
+              "file": "CTO_major/backend/services/document_parser.py",
+              "issue": "Path Traversal Risk",
+              "recommendation": "Use os.path.basename or a whitelist of allowed directories to prevent access to unauthorized system files.",
+              "severity": "High"
+            },
+            {
+              "category": "Security",
+              "evidence": "The 'requirements' input is concatenated directly into the LLM prompt template without sanitization.",
+              "file": "CTO_major/backend/services/architecture_generator.py",
+              "issue": "Potential Prompt Injection",
+              "recommendation": "Sanitize input strings and use structured prompt templates that clearly delineate system instructions from user-provided data.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Error Handling",
+              "evidence": "Calls int(constraints.get(...)) without handling potential ValueErrors from malformed input.",
+              "file": "CTO_major/backend/services/decision_simulator.py",
+              "issue": "Unsafe casting and lack of input validation",
+              "recommendation": "Implement strict validation (e.g., Pydantic models) for the 'constraints' dictionary before processing.",
+              "severity": "High"
+            },
+            {
+              "category": "Error Handling",
+              "evidence": "Only checks that 'tables' is a list; does not validate data types, foreign key integrity, or SQL injection vectors in table names.",
+              "file": "CTO_major/backend/services/database_schema_generator.py",
+              "issue": "Incomplete validation of LLM output",
+              "recommendation": "Implement a rigorous schema validation step for the generated JSON output.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Performance",
+              "evidence": "The function executes a blocking network call to the LLM within the primary service thread.",
+              "file": "CTO_major/backend/services/architecture_generator.py",
+              "issue": "Synchronous API dependency",
+              "recommendation": "Consider moving long-running LLM generation tasks to an asynchronous background worker (e.g., Celery/Redis).",
+              "severity": "Low"
+            }
+          ],
+          "performance": {
+            "assessment": "Performance is constrained by sequential LLM API calls and blocking I/O.",
+            "concerns": [
+              "Synchronous calls to GenAI services in request-response cycles.",
+              "Potential memory exhaustion if processing large uploaded files in memory."
+            ]
+          },
+          "recommendations": [
+            {
+              "affected_files": [
+                "CTO_major/backend/services/database_schema_generator.py",
+                "CTO_major/backend/services/decision_simulator.py"
+              ],
+              "description": "Transition from ad-hoc dictionary validation to Pydantic models to ensure input and output data adhere to required structures.",
+              "priority": "High",
+              "title": "Implement Robust Schema Validation"
+            },
+            {
+              "affected_files": [
+                "CTO_major/backend/services/architecture_generator.py",
+                "CTO_major/backend/services/architecture_recommender.py"
+              ],
+              "description": "Implement retry logic with exponential backoff for GenAI client calls to handle transient API failures or rate limits.",
+              "priority": "Medium",
+              "title": "API Resilience"
+            }
+          ],
+          "security": {
+            "assessment": "Critical concerns regarding secret handling and potential injection vectors.",
+            "risks": [
+              "Hardcoded reliance on environment variables without validation.",
+              "Lack of file path sanitization in document processing.",
+              "Prompt injection risks from user-provided inputs like 'requirements' being embedded into LLM instructions."
+            ]
+          },
+          "summary": "The inspected codebase consists of backend services utilizing Google's Gemini API for architecture generation, database schema design, and project simulation. While the logic effectively delegates complex tasks to an LLM, there are significant concerns regarding secret management, API resource handling, and lack of input validation.",
+          "testing": {
+            "assessment": "No testing visible; codebase lacks unit tests.",
+            "gaps": [
+              "Absence of mock objects for GenAI client interactions.",
+              "No schema validation tests for LLM responses."
+            ]
+          }
+        },
+        {
+          "code_quality": {
+            "assessment": "Moderate. The code follows a functional pattern but suffers from code duplication across multiple services (e.g., retry logic, client initialization).",
+            "strengths": [
+              "Use of structured prompts to enforce output formatting.",
+              "Implementation of schema validation after parsing JSON responses."
+            ],
+            "weaknesses": [
+              "Significant boilerplate code duplication for API client management and retry loops.",
+              "Lack of a centralized configuration or wrapper for LLM interaction."
+            ]
+          },
+          "error_handling": {
+            "assessment": "Fragile. Error handling is inconsistent across modules.",
+            "weaknesses": [
+              "In `CTO_major/backend/services/planning_generator.py`, there is a logic error: `required_fields` is defined as a list of strings and then used to iterate over values; it should be checking keys of `revised_plan`.",
+              "Catching broad `Exception` clauses without specific logging of the error context makes debugging in production difficult.",
+              "The `llm_service.py` module uses `raise Exception` which is considered an anti-pattern; specific custom exceptions should be used."
+            ]
+          },
+          "findings": [
+            {
+              "category": "Error Handling",
+              "evidence": "required_fields = [...]; for field in required_fields: if field not in revised_plan: ... (This works, but the line 'required_fields=json.loads(response.text)' immediately overwrites the list with the entire response object).",
+              "file": "CTO_major/backend/services/planning_generator.py",
+              "issue": "Logic error in validation loop",
+              "recommendation": "Correct the variable assignment so that the validation list is not overwritten by the parsed JSON response.",
+              "severity": "High"
+            },
+            {
+              "category": "Error Handling",
+              "evidence": "raise Exception('Gemini is unavailable after 3 attempts.')",
+              "file": "CTO_major/backend/services/llm_service.py",
+              "issue": "Generic exception usage",
+              "recommendation": "Define a custom 'LLMServiceError' exception class to allow better granularity in error handling.",
+              "severity": "Medium"
+            },
+            {
+              "category": "Code Quality",
+              "evidence": "Retry logic and API interaction patterns are repeated across multiple files (dynamic_evaluator.py, llm_service.py, planning_generator.py).",
+              "file": "CTO_major/backend/services/dynamic_evaluator.py",
+              "issue": "Code duplication",
+              "recommendation": "Refactor the retry logic and Gemini client initialization into a base 'LLMClient' class or a shared decorator.",
+              "severity": "Low"
+            }
+          ],
+          "performance": {
+            "assessment": "Low to Moderate. The synchronous, blocking nature of the API calls is the primary bottleneck.",
+            "concerns": [
+              "Synchronous network I/O (`client.models.generate_content`) blocks the main execution thread, which could lead to scaling issues under high concurrency.",
+              "Retry logic uses a fixed sleep interval (`time.sleep`) which is blocking and does not account for async/await patterns."
+            ]
+          },
+          "recommendations": [
+            {
+              "affected_files": [
+                "CTO_major/backend/services/planning_generator.py"
+              ],
+              "description": "Fix the variable overwrite bug in 'generate_project_plan' where 'required_fields' is overwritten by the JSON response.",
+              "priority": "High",
+              "title": "Fix Logic Bug in Planning Generator"
+            },
+            {
+              "affected_files": [
+                "CTO_major/backend/services/dynamic_evaluator.py",
+                "CTO_major/backend/services/er_diagram_generator.py",
+                "CTO_major/backend/services/llm_service.py",
+                "CTO_major/backend/services/mermaid_generator.py",
+                "CTO_major/backend/services/planning_generator.py"
+              ],
+              "description": "Create a centralized wrapper for the Gemini client to manage retries, logging, and environment variable validation consistently.",
+              "priority": "Medium",
+              "title": "Implement Centralized API Client"
+            }
+          ],
+          "security": {
+            "assessment": "Moderate. Potential risks related to API key management and dependency on external content.",
+            "risks": [
+              "Reliance on `os.getenv` without verification ensures that if the environment is misconfigured, the application may fail or potentially default to unintended behavior.",
+              "Prompt Injection: The services process user-provided strings (SRS, architecture, requirements) directly into prompts without explicit sanitization, potentially allowing malicious payloads to influence the LLM output."
+            ]
+          },
+          "summary": "The inspected backend services rely heavily on LLM-driven generation (Gemini) to produce structured JSON data for architectural and planning tasks. While the code implements basic retry logic and schema validation, there are systemic risks regarding LLM reliability, hardcoded configurations, and potential performance bottlenecks during long-running API calls.",
+          "testing": {
+            "assessment": "Weak. No evidence of unit tests provided.",
+            "gaps": [
+              "Lack of mock-based tests for LLM client interaction, making it impossible to verify the robustness of JSON parsing and validation logic without hitting the live API.",
+              "No tests covering edge cases where the LLM returns malformed JSON or unexpected schema structures."
+            ]
+          }
+        }
+      ],
+      "batches_analyzed": 5,
+      "files_available": 63,
+      "files_submitted": 25,
+      "files_submitted_for_ai_analysis": 25,
+      "review_scope": "Sampled source files, not the entire repository."
+    },
+    "files": [
+      "CTO_major/backend/app.py",
+      "CTO_major/backend/config.py",
+      "CTO_major/backend/generated_database_schema.json",
+      "CTO_major/backend/generated_diagrams.json",
+      "CTO_major/backend/generated_er_diagram.json",
+      "CTO_major/backend/list_models.py",
+      "CTO_major/backend/requirements.txt",
+      "CTO_major/backend/sample_srs.pdf",
+      "CTO_major/backend/test_agent_state.py",
+      "CTO_major/backend/test_architecture_generator.py",
+      "CTO_major/backend/test_architecture_recommender.py",
+      "CTO_major/backend/test_cto_supervisor.py",
+      "CTO_major/backend/test_database_schema.py",
+      "CTO_major/backend/test_er_diagram.py",
+      "CTO_major/backend/test_llm.py",
+      "CTO_major/backend/test_mermaid_generator.py",
+      "CTO_major/backend/test_mongodb.py",
+      "CTO_major/backend/test_mongodb_storage.py",
+      "CTO_major/backend/test_multi_agent.py",
+      "CTO_major/backend/test_parser.py",
+      "CTO_major/backend/test_phase3.py",
+      "CTO_major/backend/test_planning_agent.py",
+      "CTO_major/backend/test_requirement_agent.py",
+      "CTO_major/backend/test_task_assignment.py",
+      "CTO_major/backend/test_technology_agent.py",
+      "CTO_major/backend/test_technology_discovery.py",
+      "CTO_major/backend/test_technology_evaluator.py",
+      "CTO_major/backend/agents/architecture_agent.py",
+      "CTO_major/backend/agents/cto_supervisor.py",
+      "CTO_major/backend/agents/planning_agent.py",
+      "CTO_major/backend/agents/requirement_agent.py",
+      "CTO_major/backend/agents/technology_agent.py",
+      "CTO_major/backend/agents/__init__.py",
+      "CTO_major/backend/data/evaluationcriteria.json",
+      "CTO_major/backend/data/technologycatalog.json",
+      "CTO_major/backend/graph/state.py",
+      "CTO_major/backend/graph/workflow.py",
+      "CTO_major/backend/graph/__init__.py",
+      "CTO_major/backend/models/cto_schemas.py",
+      "CTO_major/backend/models/user.py",
+      "CTO_major/backend/routes/auth.py",
+      "CTO_major/backend/services/architecture_generator.py",
+      "CTO_major/backend/services/architecture_recommender.py",
+      "CTO_major/backend/services/database_schema_generator.py",
+      "CTO_major/backend/services/decision_simulator.py",
+      "CTO_major/backend/services/document_parser.py",
+      "CTO_major/backend/services/dynamic_evaluator.py",
+      "CTO_major/backend/services/er_diagram_generator.py",
+      "CTO_major/backend/services/llm_service.py",
+      "CTO_major/backend/services/mermaid_generator.py",
+      "CTO_major/backend/services/planning_generator.py",
+      "CTO_major/backend/services/requirements_repository.py",
+      "CTO_major/backend/services/requirement_validator.py",
+      "CTO_major/backend/services/scheduling_optimizer.py",
+      "CTO_major/backend/services/task_assignment.py",
+      "CTO_major/backend/services/technologyevaluator.py",
+      "CTO_major/backend/services/technology_discovery.py",
+      "CTO_major/backend/services/__init__.py",
+      "CTO_major/frontend/index.html",
+      "CTO_major/frontend/package-lock.json",
+      "CTO_major/frontend/package.json",
+      "CTO_major/frontend/postcss.config.js",
+      "CTO_major/frontend/tailwind.config.js",
+      "CTO_major/frontend/src/App.jsx",
+      "CTO_major/frontend/src/index.css",
+      "CTO_major/frontend/src/main.jsx",
+      "CTO_major/frontend/src/components/DiagramDashboard.jsx",
+      "CTO_major/frontend/src/components/DiagramTest.jsx",
+      "CTO_major/frontend/src/components/DiagramViewer.jsx",
+      "CTO_major/frontend/src/components/ProtectedRoute.jsx",
+      "CTO_major/frontend/src/context/AuthContext.jsx",
+      "CTO_major/frontend/src/pages/Dashboard.jsx",
+      "CTO_major/frontend/src/pages/Login.jsx",
+      "CTO_major/frontend/src/pages/Register.jsx"
+    ],
+    "project_structure": {
+      "CTO_major": {
+        "children": {
+          "backend": {
+            "children": {
+              "agents": {
+                "children": {
+                  "__init__.py": {
+                    "type": "file"
+                  },
+                  "architecture_agent.py": {
+                    "type": "file"
+                  },
+                  "cto_supervisor.py": {
+                    "type": "file"
+                  },
+                  "planning_agent.py": {
+                    "type": "file"
+                  },
+                  "requirement_agent.py": {
+                    "type": "file"
+                  },
+                  "technology_agent.py": {
+                    "type": "file"
+                  }
+                },
+                "type": "folder"
+              },
+              "app.py": {
+                "type": "file"
+              },
+              "config.py": {
+                "type": "file"
+              },
+              "data": {
+                "children": {
+                  "evaluationcriteria.json": {
+                    "type": "file"
+                  },
+                  "technologycatalog.json": {
+                    "type": "file"
+                  }
+                },
+                "type": "folder"
+              },
+              "generated_database_schema.json": {
+                "type": "file"
+              },
+              "generated_diagrams.json": {
+                "type": "file"
+              },
+              "generated_er_diagram.json": {
+                "type": "file"
+              },
+              "graph": {
+                "children": {
+                  "__init__.py": {
+                    "type": "file"
+                  },
+                  "state.py": {
+                    "type": "file"
+                  },
+                  "workflow.py": {
+                    "type": "file"
+                  }
+                },
+                "type": "folder"
+              },
+              "list_models.py": {
+                "type": "file"
+              },
+              "models": {
+                "children": {
+                  "cto_schemas.py": {
+                    "type": "file"
+                  },
+                  "user.py": {
+                    "type": "file"
+                  }
+                },
+                "type": "folder"
+              },
+              "requirements.txt": {
+                "type": "file"
+              },
+              "routes": {
+                "children": {
+                  "auth.py": {
+                    "type": "file"
+                  }
+                },
+                "type": "folder"
+              },
+              "sample_srs.pdf": {
+                "type": "file"
+              },
+              "services": {
+                "children": {
+                  "__init__.py": {
+                    "type": "file"
+                  },
+                  "architecture_generator.py": {
+                    "type": "file"
+                  },
+                  "architecture_recommender.py": {
+                    "type": "file"
+                  },
+                  "database_schema_generator.py": {
+                    "type": "file"
+                  },
+                  "decision_simulator.py": {
+                    "type": "file"
+                  },
+                  "document_parser.py": {
+                    "type": "file"
+                  },
+                  "dynamic_evaluator.py": {
+                    "type": "file"
+                  },
+                  "er_diagram_generator.py": {
+                    "type": "file"
+                  },
+                  "llm_service.py": {
+                    "type": "file"
+                  },
+                  "mermaid_generator.py": {
+                    "type": "file"
+                  },
+                  "planning_generator.py": {
+                    "type": "file"
+                  },
+                  "requirement_validator.py": {
+                    "type": "file"
+                  },
+                  "requirements_repository.py": {
+                    "type": "file"
+                  },
+                  "scheduling_optimizer.py": {
+                    "type": "file"
+                  },
+                  "task_assignment.py": {
+                    "type": "file"
+                  },
+                  "technology_discovery.py": {
+                    "type": "file"
+                  },
+                  "technologyevaluator.py": {
+                    "type": "file"
+                  }
+                },
+                "type": "folder"
+              },
+              "test_agent_state.py": {
+                "type": "file"
+              },
+              "test_architecture_generator.py": {
+                "type": "file"
+              },
+              "test_architecture_recommender.py": {
+                "type": "file"
+              },
+              "test_cto_supervisor.py": {
+                "type": "file"
+              },
+              "test_database_schema.py": {
+                "type": "file"
+              },
+              "test_er_diagram.py": {
+                "type": "file"
+              },
+              "test_llm.py": {
+                "type": "file"
+              },
+              "test_mermaid_generator.py": {
+                "type": "file"
+              },
+              "test_mongodb.py": {
+                "type": "file"
+              },
+              "test_mongodb_storage.py": {
+                "type": "file"
+              },
+              "test_multi_agent.py": {
+                "type": "file"
+              },
+              "test_parser.py": {
+                "type": "file"
+              },
+              "test_phase3.py": {
+                "type": "file"
+              },
+              "test_planning_agent.py": {
+                "type": "file"
+              },
+              "test_requirement_agent.py": {
+                "type": "file"
+              },
+              "test_task_assignment.py": {
+                "type": "file"
+              },
+              "test_technology_agent.py": {
+                "type": "file"
+              },
+              "test_technology_discovery.py": {
+                "type": "file"
+              },
+              "test_technology_evaluator.py": {
+                "type": "file"
+              }
+            },
+            "type": "folder"
+          },
+          "frontend": {
+            "children": {
+              "index.html": {
+                "type": "file"
+              },
+              "package-lock.json": {
+                "type": "file"
+              },
+              "package.json": {
+                "type": "file"
+              },
+              "postcss.config.js": {
+                "type": "file"
+              },
+              "src": {
+                "children": {
+                  "App.jsx": {
+                    "type": "file"
+                  },
+                  "components": {
+                    "children": {
+                      "DiagramDashboard.jsx": {
+                        "type": "file"
+                      },
+                      "DiagramTest.jsx": {
+                        "type": "file"
+                      },
+                      "DiagramViewer.jsx": {
+                        "type": "file"
+                      },
+                      "ProtectedRoute.jsx": {
+                        "type": "file"
+                      }
+                    },
+                    "type": "folder"
+                  },
+                  "context": {
+                    "children": {
+                      "AuthContext.jsx": {
+                        "type": "file"
+                      }
+                    },
+                    "type": "folder"
+                  },
+                  "index.css": {
+                    "type": "file"
+                  },
+                  "main.jsx": {
+                    "type": "file"
+                  },
+                  "pages": {
+                    "children": {
+                      "Dashboard.jsx": {
+                        "type": "file"
+                      },
+                      "Login.jsx": {
+                        "type": "file"
+                      },
+                      "Register.jsx": {
+                        "type": "file"
+                      }
+                    },
+                    "type": "folder"
+                  }
+                },
+                "type": "folder"
+              },
+              "tailwind.config.js": {
+                "type": "file"
+              }
+            },
+            "type": "folder"
+          }
+        },
+        "type": "folder"
+      }
+    },
+    "repository_health_report": {
+      "analysis_status": "completed",
+      "batch_count": 5,
+      "files_available": 63,
+      "files_submitted": 25,
+      "findings": [
+        {
+          "category": "Security",
+          "evidence": "app.run(debug=True,port=5000)",
+          "file": "CTO_major/backend/app.py",
+          "issue": "Debug mode enabled in production-ready block",
+          "occurrences": 1,
+          "recommendation": "Set debug=False in production. Use environment variables to toggle debug mode.",
+          "severity": "Critical",
+          "source": "AI repository review",
+          "verification_reason": "Evidence directly matches source code.",
+          "verification_status": "verified"
+        },
+        {
+          "category": "Security",
+          "evidence": "User-provided email from `data.get('email')` is passed directly into MongoDB filter queries in `find_user_by_email`.",
+          "file": "CTO_major/backend/routes/auth.py",
+          "issue": "Potential NoSQL Injection",
+          "occurrences": 1,
+          "recommendation": "Validate the email string format using a library like `email-validator` before passing it to the database driver.",
+          "severity": "High",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Security",
+          "evidence": "The function accepts 'file_path' and passes it directly to file handling libraries without sanitization.",
+          "file": "CTO_major/backend/services/document_parser.py",
+          "issue": "Path Traversal Risk",
+          "occurrences": 1,
+          "recommendation": "Use os.path.basename or a whitelist of allowed directories to prevent access to unauthorized system files.",
+          "severity": "High",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Error Handling",
+          "evidence": "Calls int(constraints.get(...)) without handling potential ValueErrors from malformed input.",
+          "file": "CTO_major/backend/services/decision_simulator.py",
+          "issue": "Unsafe casting and lack of input validation",
+          "occurrences": 1,
+          "recommendation": "Implement strict validation (e.g., Pydantic models) for the 'constraints' dictionary before processing.",
+          "severity": "High",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Error Handling",
+          "evidence": "required_fields = [...]; for field in required_fields: if field not in revised_plan: ... (This works, but the line 'required_fields=json.loads(response.text)' immediately overwrites the list with the entire response object).",
+          "file": "CTO_major/backend/services/planning_generator.py",
+          "issue": "Logic error in validation loop",
+          "occurrences": 1,
+          "recommendation": "Correct the variable assignment so that the validation list is not overwritten by the parsed JSON response.",
+          "severity": "High",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Error Handling",
+          "evidence": "return jsonify({'error': 'Project inspection failed.', 'details': str(e)}), 500",
+          "file": "CTO_major/backend/app.py",
+          "issue": "Exposure of internal error details to API clients",
+          "occurrences": 1,
+          "recommendation": "Log the full exception on the server side using the 'logging' module and return a sanitized, user-friendly error message to the client.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Code Quality",
+          "evidence": "return {..., 'execution_status': 'failed', 'errors': state.get('errors', []) + [f'Architecture Agent:{str(e)}']}",
+          "file": "CTO_major/backend/agents/architecture_agent.py",
+          "issue": "Silent failures in agent workflow",
+          "occurrences": 1,
+          "recommendation": "Use a formal state machine or status tracking mechanism rather than aggregating errors in a list, which can grow unbounded if workflows cycle.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Code Quality",
+          "evidence": "The code checks 'development_phases' twice before and after printing the project plan.",
+          "file": "CTO_major/backend/agents/planning_agent.py",
+          "issue": "Code duplication and redundant validation",
+          "occurrences": 1,
+          "recommendation": "Remove the redundant validation block and consolidate Pydantic validation steps.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Performance",
+          "evidence": "time.sleep(wait_time) is used inside the call_with_retry function.",
+          "file": "CTO_major/backend/agents/technology_agent.py",
+          "issue": "Synchronous blocking sleep in retries",
+          "occurrences": 1,
+          "recommendation": "If this runs in an async environment, use 'await asyncio.sleep(wait_time)' instead of blocking the thread.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Security",
+          "evidence": "Config class simply pulls os.getenv without checking if keys are present.",
+          "file": "CTO_major/backend/config.py",
+          "issue": "Missing validation of environment variables",
+          "occurrences": 1,
+          "recommendation": "Use Pydantic Settings or a custom check to raise an error if critical keys like GEMINI_API_KEY are missing on startup.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Error Handling",
+          "evidence": "except Exception as e: print(...) returns 'failed' status but logs potentially stack-trace-sensitive info as simple strings.",
+          "file": "CTO_major/backend/agents/requirement_agent.py",
+          "issue": "Broad Exception catching",
+          "occurrences": 1,
+          "recommendation": "Use structured logging and catch specific exceptions (e.g., ValidationError, ConnectionError) to distinguish between business logic failures and transient system errors.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Error Handling",
+          "evidence": "In `find_user_by_id`, `except Exception:` returns `None` regardless of the root cause.",
+          "file": "CTO_major/backend/models/user.py",
+          "issue": "Silencing exceptions",
+          "occurrences": 1,
+          "recommendation": "Catch specific database exceptions (e.g., `PyMongoError`) and log the actual error; do not default to returning None as it obscures infrastructure issues.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Security",
+          "evidence": "The 'requirements' input is concatenated directly into the LLM prompt template without sanitization.",
+          "file": "CTO_major/backend/services/architecture_generator.py",
+          "issue": "Potential Prompt Injection",
+          "occurrences": 1,
+          "recommendation": "Sanitize input strings and use structured prompt templates that clearly delineate system instructions from user-provided data.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Error Handling",
+          "evidence": "Only checks that 'tables' is a list; does not validate data types, foreign key integrity, or SQL injection vectors in table names.",
+          "file": "CTO_major/backend/services/database_schema_generator.py",
+          "issue": "Incomplete validation of LLM output",
+          "occurrences": 1,
+          "recommendation": "Implement a rigorous schema validation step for the generated JSON output.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Error Handling",
+          "evidence": "raise Exception('Gemini is unavailable after 3 attempts.')",
+          "file": "CTO_major/backend/services/llm_service.py",
+          "issue": "Generic exception usage",
+          "occurrences": 1,
+          "recommendation": "Define a custom 'LLMServiceError' exception class to allow better granularity in error handling.",
+          "severity": "Medium",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Code Quality",
+          "evidence": "print('[Project Inspection Error]', str(e))",
+          "file": "CTO_major/backend/app.py",
+          "issue": "Mixed logging styles",
+          "occurrences": 1,
+          "recommendation": "Replace all print statements with a properly configured logging.getLogger() instance to allow for standard log rotation and levels.",
+          "severity": "Low",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Code Quality",
+          "evidence": "The code creates an assignment map but iterates over the tasks list repeatedly inside the planning_agent.",
+          "file": "CTO_major/backend/agents/planning_agent.py",
+          "issue": "Inefficient lookups",
+          "occurrences": 1,
+          "recommendation": "Use a single pass or join logic to map assignments.",
+          "severity": "Low",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Code Quality",
+          "evidence": "Multiple print statements and commented-out debugging code are present in routing functions.",
+          "file": "CTO_major/backend/graph/workflow.py",
+          "issue": "Dead/Debug code",
+          "occurrences": 1,
+          "recommendation": "Remove all debug prints. Use a proper logging library (e.g., Python's `logging` module) if tracing is required.",
+          "severity": "Low",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Performance",
+          "evidence": "The function executes a blocking network call to the LLM within the primary service thread.",
+          "file": "CTO_major/backend/services/architecture_generator.py",
+          "issue": "Synchronous API dependency",
+          "occurrences": 1,
+          "recommendation": "Consider moving long-running LLM generation tasks to an asynchronous background worker (e.g., Celery/Redis).",
+          "severity": "Low",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        },
+        {
+          "category": "Code Quality",
+          "evidence": "Retry logic and API interaction patterns are repeated across multiple files (dynamic_evaluator.py, llm_service.py, planning_generator.py).",
+          "file": "CTO_major/backend/services/dynamic_evaluator.py",
+          "issue": "Code duplication",
+          "occurrences": 1,
+          "recommendation": "Refactor the retry logic and Gemini client initialization into a base 'LLMClient' class or a shared decorator.",
+          "severity": "Low",
+          "source": "AI repository review",
+          "verification_reason": "The AI evidence could not be matched directly against the source code. Manual verification is required.",
+          "verification_status": "needs_review"
+        }
+      ],
+      "health_scores": {
+        "code_quality": 100,
+        "error_handling": 100,
+        "performance": 100,
+        "security": 75,
+        "testing_readiness": 43
+      },
+      "overall_health_score": 84,
+      "recommendations": [
+        {
+          "affected_files": [
+            "CTO_major/backend/app.py"
+          ],
+          "description": "Never run a web application with debug=True in an environment that is reachable by the public internet.",
+          "priority": "High",
+          "title": "Disable Flask Debug Mode"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/agents/planning_agent.py",
+            "CTO_major/backend/agents/requirement_agent.py",
+            "CTO_major/backend/agents/technology_agent.py"
+          ],
+          "description": "Replace print statements with the standard 'logging' module to support log levels (INFO, DEBUG, ERROR) and prevent sensitive data leakage.",
+          "priority": "High",
+          "title": "Implement Structured Logging"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/services/database_schema_generator.py",
+            "CTO_major/backend/services/decision_simulator.py"
+          ],
+          "description": "Transition from ad-hoc dictionary validation to Pydantic models to ensure input and output data adhere to required structures.",
+          "priority": "High",
+          "title": "Implement Robust Schema Validation"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/services/planning_generator.py"
+          ],
+          "description": "Fix the variable overwrite bug in 'generate_project_plan' where 'required_fields' is overwritten by the JSON response.",
+          "priority": "High",
+          "title": "Fix Logic Bug in Planning Generator"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/agents/architecture_agent.py",
+            "CTO_major/backend/app.py",
+            "CTO_major/backend/graph/workflow.py"
+          ],
+          "description": "Transition from print statements to the Python 'logging' library to capture error context appropriately without leaking details via API responses.",
+          "priority": "Medium",
+          "title": "Implement Centralized Logging"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/app.py"
+          ],
+          "description": "Given that LLM-based agent workflows are high-latency, move the analysis tasks to a background task queue (e.g., Celery) to prevent blocking the Flask main thread.",
+          "priority": "Medium",
+          "title": "Async Workflow Execution"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/config.py"
+          ],
+          "description": "Validate that required environment variables are set during application initialization to prevent runtime failures during agent execution.",
+          "priority": "Medium",
+          "title": "Fail-Fast Configuration"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/routes/auth.py"
+          ],
+          "description": "Add password strength validation (length, character variety) and sanitize input data before DB interaction.",
+          "priority": "Medium",
+          "title": "Enhance Security Validations"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/services/architecture_generator.py",
+            "CTO_major/backend/services/architecture_recommender.py"
+          ],
+          "description": "Implement retry logic with exponential backoff for GenAI client calls to handle transient API failures or rate limits.",
+          "priority": "Medium",
+          "title": "API Resilience"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/services/dynamic_evaluator.py",
+            "CTO_major/backend/services/er_diagram_generator.py",
+            "CTO_major/backend/services/llm_service.py",
+            "CTO_major/backend/services/mermaid_generator.py",
+            "CTO_major/backend/services/planning_generator.py"
+          ],
+          "description": "Create a centralized wrapper for the Gemini client to manage retries, logging, and environment variable validation consistently.",
+          "priority": "Medium",
+          "title": "Implement Centralized API Client"
+        },
+        {
+          "affected_files": [
+            "CTO_major/backend/models/user.py"
+          ],
+          "description": "Replace generic catch-all blocks with specific exception handling to allow for proper debugging.",
+          "priority": "Low",
+          "title": "Refactor Database Exception Handling"
+        }
+      ],
+      "repository_summary": {
+        "dependency_edges": 77,
+        "parse_errors": 0,
+        "production_files": 44,
+        "test_files": 19,
+        "total_files": 63,
+        "total_lines": 3910
+      },
+      "review_scope": "AI findings are based on sampled source files. Static inventory covers the detected repository files.",
+      "scoring_method": {
+        "finding_penalties": {
+          "Critical": 25,
+          "High": 15,
+          "Low": 3,
+          "Medium": 8
+        },
+        "limitations": "Scores are preliminary indicators, not certified quality or security measurements.",
+        "method": "Deterministic heuristic",
+        "testing_metric": "Test-file count relative to production-file count; not measured test coverage."
+      }
+    },
+    "source_analysis": {
+      "api_endpoints": [
+        {
+          "file": "CTO_major/backend/app.py",
+          "function": "home",
+          "methods": [
+            "GET"
+          ],
+          "path": "/"
+        },
+        {
+          "file": "CTO_major/backend/app.py",
+          "function": "get_diagrams",
+          "methods": [
+            "GET"
+          ],
+          "path": "/api/diagrams"
+        },
+        {
+          "file": "CTO_major/backend/app.py",
+          "function": "analyze_project",
+          "methods": [
+            "POST"
+          ],
+          "path": "/api/cto/analyze"
+        },
+        {
+          "file": "CTO_major/backend/app.py",
+          "function": "inspect_project",
+          "methods": [
+            "POST"
+          ],
+          "path": "/api/project/inspect"
+        },
+        {
+          "file": "CTO_major/backend/app.py",
+          "function": "simulate_decision",
+          "methods": [
+            "POST"
+          ],
+          "path": "/api/cto/simulate"
+        },
+        {
+          "file": "CTO_major/backend/routes/auth.py",
+          "function": "register",
+          "methods": [
+            "POST"
+          ],
+          "path": "/register"
+        },
+        {
+          "file": "CTO_major/backend/routes/auth.py",
+          "function": "login",
+          "methods": [
+            "POST"
+          ],
+          "path": "/login"
+        },
+        {
+          "file": "CTO_major/backend/routes/auth.py",
+          "function": "me",
+          "methods": [
+            "GET"
+          ],
+          "path": "/me"
+        }
+      ],
+      "classes": [
+        "CTOState",
+        "Config",
+        "DeveloperProfile",
+        "DeveloperTeam",
+        "DevelopmentPhase",
+        "PlanningOutput",
+        "RequirementItem",
+        "RequirementOutput",
+        "TaskAssignment",
+        "TechnologyOutput",
+        "TechnologyRanking"
+      ],
+      "code_markers": [],
+      "dependency_graph": {
+        "edges": [
+          {
+            "source": "CTO_major/backend/app.py",
+            "target": "CTO_major/backend/config.py"
+          },
+          {
+            "source": "CTO_major/backend/app.py",
+            "target": "CTO_major/backend/graph/workflow.py"
+          },
+          {
+            "source": "CTO_major/backend/app.py",
+            "target": "CTO_major/backend/routes/auth.py"
+          },
+          {
+            "source": "CTO_major/backend/app.py",
+            "target": "CTO_major/backend/services/decision_simulator.py"
+          },
+          {
+            "source": "CTO_major/backend/list_models.py",
+            "target": "CTO_major/backend/config.py"
+          },
+          {
+            "source": "CTO_major/backend/test_agent_state.py",
+            "target": "CTO_major/backend/graph/state.py"
+          },
+          {
+            "source": "CTO_major/backend/test_architecture_generator.py",
+            "target": "CTO_major/backend/services/architecture_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_architecture_recommender.py",
+            "target": "CTO_major/backend/services/architecture_recommender.py"
+          },
+          {
+            "source": "CTO_major/backend/test_cto_supervisor.py",
+            "target": "CTO_major/backend/agents/cto_supervisor.py"
+          },
+          {
+            "source": "CTO_major/backend/test_database_schema.py",
+            "target": "CTO_major/backend/services/architecture_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_database_schema.py",
+            "target": "CTO_major/backend/services/database_schema_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_er_diagram.py",
+            "target": "CTO_major/backend/services/er_diagram_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_llm.py",
+            "target": "CTO_major/backend/services/llm_service.py"
+          },
+          {
+            "source": "CTO_major/backend/test_mermaid_generator.py",
+            "target": "CTO_major/backend/services/architecture_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_mermaid_generator.py",
+            "target": "CTO_major/backend/services/mermaid_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_mongodb_storage.py",
+            "target": "CTO_major/backend/services/document_parser.py"
+          },
+          {
+            "source": "CTO_major/backend/test_mongodb_storage.py",
+            "target": "CTO_major/backend/services/llm_service.py"
+          },
+          {
+            "source": "CTO_major/backend/test_mongodb_storage.py",
+            "target": "CTO_major/backend/services/requirements_repository.py"
+          },
+          {
+            "source": "CTO_major/backend/test_multi_agent.py",
+            "target": "CTO_major/backend/graph/workflow.py"
+          },
+          {
+            "source": "CTO_major/backend/test_parser.py",
+            "target": "CTO_major/backend/services/document_parser.py"
+          },
+          {
+            "source": "CTO_major/backend/test_phase3.py",
+            "target": "CTO_major/backend/services/architecture_recommender.py"
+          },
+          {
+            "source": "CTO_major/backend/test_phase3.py",
+            "target": "CTO_major/backend/services/dynamic_evaluator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_phase3.py",
+            "target": "CTO_major/backend/services/technology_discovery.py"
+          },
+          {
+            "source": "CTO_major/backend/test_planning_agent.py",
+            "target": "CTO_major/backend/agents/planning_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/test_requirement_agent.py",
+            "target": "CTO_major/backend/agents/requirement_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/test_task_assignment.py",
+            "target": "CTO_major/backend/models/cto_schemas.py"
+          },
+          {
+            "source": "CTO_major/backend/test_task_assignment.py",
+            "target": "CTO_major/backend/services/task_assignment.py"
+          },
+          {
+            "source": "CTO_major/backend/test_technology_agent.py",
+            "target": "CTO_major/backend/agents/technology_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/test_technology_discovery.py",
+            "target": "CTO_major/backend/services/dynamic_evaluator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_technology_discovery.py",
+            "target": "CTO_major/backend/services/technology_discovery.py"
+          },
+          {
+            "source": "CTO_major/backend/test_technology_evaluator.py",
+            "target": "CTO_major/backend/services/dynamic_evaluator.py"
+          },
+          {
+            "source": "CTO_major/backend/test_technology_evaluator.py",
+            "target": "CTO_major/backend/services/technology_discovery.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/architecture_agent.py",
+            "target": "CTO_major/backend/services/architecture_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/architecture_agent.py",
+            "target": "CTO_major/backend/services/database_schema_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/architecture_agent.py",
+            "target": "CTO_major/backend/services/er_diagram_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/architecture_agent.py",
+            "target": "CTO_major/backend/services/mermaid_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/cto_supervisor.py",
+            "target": "CTO_major/backend/agents/planning_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/cto_supervisor.py",
+            "target": "CTO_major/backend/agents/requirement_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/cto_supervisor.py",
+            "target": "CTO_major/backend/agents/technology_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/planning_agent.py",
+            "target": "CTO_major/backend/models/cto_schemas.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/planning_agent.py",
+            "target": "CTO_major/backend/services/planning_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/planning_agent.py",
+            "target": "CTO_major/backend/services/scheduling_optimizer.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/planning_agent.py",
+            "target": "CTO_major/backend/services/task_assignment.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/requirement_agent.py",
+            "target": "CTO_major/backend/models/cto_schemas.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/requirement_agent.py",
+            "target": "CTO_major/backend/services/llm_service.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/requirement_agent.py",
+            "target": "CTO_major/backend/services/requirement_validator.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/technology_agent.py",
+            "target": "CTO_major/backend/models/cto_schemas.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/technology_agent.py",
+            "target": "CTO_major/backend/services/dynamic_evaluator.py"
+          },
+          {
+            "source": "CTO_major/backend/agents/technology_agent.py",
+            "target": "CTO_major/backend/services/technology_discovery.py"
+          },
+          {
+            "source": "CTO_major/backend/graph/workflow.py",
+            "target": "CTO_major/backend/agents/architecture_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/graph/workflow.py",
+            "target": "CTO_major/backend/agents/planning_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/graph/workflow.py",
+            "target": "CTO_major/backend/agents/requirement_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/graph/workflow.py",
+            "target": "CTO_major/backend/agents/technology_agent.py"
+          },
+          {
+            "source": "CTO_major/backend/graph/workflow.py",
+            "target": "CTO_major/backend/graph/state.py"
+          },
+          {
+            "source": "CTO_major/backend/models/user.py",
+            "target": "CTO_major/backend/config.py"
+          },
+          {
+            "source": "CTO_major/backend/routes/auth.py",
+            "target": "CTO_major/backend/models/user.py"
+          },
+          {
+            "source": "CTO_major/backend/services/decision_simulator.py",
+            "target": "CTO_major/backend/services/planning_generator.py"
+          },
+          {
+            "source": "CTO_major/backend/services/dynamic_evaluator.py",
+            "target": "CTO_major/backend/services/technology_discovery.py"
+          },
+          {
+            "source": "CTO_major/backend/services/dynamic_evaluator.py",
+            "target": "CTO_major/backend/services/technologyevaluator.py"
+          },
+          {
+            "source": "CTO_major/backend/services/llm_service.py",
+            "target": "CTO_major/backend/config.py"
+          },
+          {
+            "source": "CTO_major/backend/services/planning_generator.py",
+            "target": "CTO_major/backend/config.py"
+          },
+          {
+            "source": "CTO_major/backend/services/requirements_repository.py",
+            "target": "CTO_major/backend/models/user.py"
+          },
+          {
+            "source": "CTO_major/frontend/src/App.jsx",
+            "target": "CTO_major/frontend/src/components/DiagramDashboard.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/App.jsx",
+            "target": "CTO_major/frontend/src/components/ProtectedRoute.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/App.jsx",
+            "target": "CTO_major/frontend/src/pages/Dashboard.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/App.jsx",
+            "target": "CTO_major/frontend/src/pages/Login.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/App.jsx",
+            "target": "CTO_major/frontend/src/pages/Register.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/main.jsx",
+            "target": "CTO_major/frontend/src/App.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/main.jsx",
+            "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/main.jsx",
+            "target": "CTO_major/frontend/src/index.css"
+          },
+          {
+            "source": "CTO_major/frontend/src/components/DiagramDashboard.jsx",
+            "target": "CTO_major/frontend/src/components/DiagramViewer.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/components/DiagramTest.jsx",
+            "target": "CTO_major/frontend/src/components/DiagramViewer.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/components/ProtectedRoute.jsx",
+            "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/pages/Dashboard.jsx",
+            "target": "CTO_major/frontend/src/components/DiagramDashboard.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/pages/Dashboard.jsx",
+            "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/pages/Login.jsx",
+            "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+          },
+          {
+            "source": "CTO_major/frontend/src/pages/Register.jsx",
+            "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "CTO_major/backend/app.py",
+            "label": "app.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/config.py",
+            "label": "config.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/list_models.py",
+            "label": "list_models.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/test_agent_state.py",
+            "label": "test_agent_state.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_architecture_generator.py",
+            "label": "test_architecture_generator.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_architecture_recommender.py",
+            "label": "test_architecture_recommender.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_cto_supervisor.py",
+            "label": "test_cto_supervisor.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_database_schema.py",
+            "label": "test_database_schema.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_er_diagram.py",
+            "label": "test_er_diagram.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_llm.py",
+            "label": "test_llm.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_mermaid_generator.py",
+            "label": "test_mermaid_generator.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_mongodb.py",
+            "label": "test_mongodb.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_mongodb_storage.py",
+            "label": "test_mongodb_storage.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_multi_agent.py",
+            "label": "test_multi_agent.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_parser.py",
+            "label": "test_parser.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_phase3.py",
+            "label": "test_phase3.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_planning_agent.py",
+            "label": "test_planning_agent.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_requirement_agent.py",
+            "label": "test_requirement_agent.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_task_assignment.py",
+            "label": "test_task_assignment.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_technology_agent.py",
+            "label": "test_technology_agent.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_technology_discovery.py",
+            "label": "test_technology_discovery.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/test_technology_evaluator.py",
+            "label": "test_technology_evaluator.py",
+            "type": "test"
+          },
+          {
+            "id": "CTO_major/backend/agents/architecture_agent.py",
+            "label": "architecture_agent.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/agents/cto_supervisor.py",
+            "label": "cto_supervisor.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/agents/planning_agent.py",
+            "label": "planning_agent.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/agents/requirement_agent.py",
+            "label": "requirement_agent.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/agents/technology_agent.py",
+            "label": "technology_agent.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/agents/__init__.py",
+            "label": "__init__.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/graph/state.py",
+            "label": "state.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/graph/workflow.py",
+            "label": "workflow.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/graph/__init__.py",
+            "label": "__init__.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/models/cto_schemas.py",
+            "label": "cto_schemas.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/models/user.py",
+            "label": "user.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/routes/auth.py",
+            "label": "auth.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/architecture_generator.py",
+            "label": "architecture_generator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/architecture_recommender.py",
+            "label": "architecture_recommender.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/database_schema_generator.py",
+            "label": "database_schema_generator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/decision_simulator.py",
+            "label": "decision_simulator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/document_parser.py",
+            "label": "document_parser.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/dynamic_evaluator.py",
+            "label": "dynamic_evaluator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/er_diagram_generator.py",
+            "label": "er_diagram_generator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/llm_service.py",
+            "label": "llm_service.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/mermaid_generator.py",
+            "label": "mermaid_generator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/planning_generator.py",
+            "label": "planning_generator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/requirements_repository.py",
+            "label": "requirements_repository.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/requirement_validator.py",
+            "label": "requirement_validator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/scheduling_optimizer.py",
+            "label": "scheduling_optimizer.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/task_assignment.py",
+            "label": "task_assignment.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/technologyevaluator.py",
+            "label": "technologyevaluator.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/technology_discovery.py",
+            "label": "technology_discovery.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/backend/services/__init__.py",
+            "label": "__init__.py",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/postcss.config.js",
+            "label": "postcss.config.js",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/tailwind.config.js",
+            "label": "tailwind.config.js",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/App.jsx",
+            "label": "App.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/main.jsx",
+            "label": "main.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/components/DiagramDashboard.jsx",
+            "label": "DiagramDashboard.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/components/DiagramTest.jsx",
+            "label": "DiagramTest.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/components/DiagramViewer.jsx",
+            "label": "DiagramViewer.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/components/ProtectedRoute.jsx",
+            "label": "ProtectedRoute.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/context/AuthContext.jsx",
+            "label": "AuthContext.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/pages/Dashboard.jsx",
+            "label": "Dashboard.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/pages/Login.jsx",
+            "label": "Login.jsx",
+            "type": "production"
+          },
+          {
+            "id": "CTO_major/frontend/src/pages/Register.jsx",
+            "label": "Register.jsx",
+            "type": "production"
+          }
+        ]
+      },
+      "functions": [
+        "App",
+        "AuthProvider",
+        "Dashboard",
+        "DiagramDashboard",
+        "DiagramTest",
+        "DiagramViewer",
+        "Login",
+        "Metric",
+        "ProtectedRoute",
+        "Register",
+        "SectionTitle",
+        "StatusPill",
+        "analyzeProject",
+        "analyze_project",
+        "analyze_requirements",
+        "architecture_agent",
+        "askShortcut",
+        "assign_tasks_to_developers",
+        "calculate_score",
+        "call_with_retry",
+        "create_user",
+        "cto_supervisor",
+        "discover_technologies",
+        "evaluate_discovered_technologies",
+        "extract_srs_text",
+        "extract_text_from_docx",
+        "extract_text_from_file",
+        "extract_text_from_pdf",
+        "find_user_by_email",
+        "find_user_by_id",
+        "generate_adaptive_project_plan",
+        "generate_architecture",
+        "generate_database_schema",
+        "generate_er_diagram",
+        "generate_evaluation_with_retry",
+        "generate_mermaid_diagrams",
+        "generate_project_plan",
+        "get_diagrams",
+        "goTo",
+        "handleLogout",
+        "handleSubmit",
+        "home",
+        "inspect_project",
+        "inspect_project_zip",
+        "loadUser",
+        "load_criteria",
+        "login",
+        "logout",
+        "me",
+        "normalize_skills",
+        "optimize_schedule",
+        "planning_agent",
+        "recommend_architecture",
+        "register",
+        "renderDiagram",
+        "requirement_agent",
+        "route_after_architecture",
+        "route_after_requirements",
+        "route_after_technology",
+        "runSimulation",
+        "run_cto_workflow",
+        "run_phase3",
+        "save_requirement_analysis",
+        "simulate_decision",
+        "simulate_project_decision",
+        "technology_agent",
+        "useAuth",
+        "validate_project_requirements",
+        "validate_requirements",
+        "verify_password"
+      ],
+      "imports": [
+        "../components/DiagramDashboard",
+        "../context/AuthContext",
+        "./App.jsx",
+        "./DiagramViewer",
+        "./components/DiagramDashboard",
+        "./components/ProtectedRoute",
+        "./context/AuthContext",
+        "./index.css",
+        "./pages/Dashboard",
+        "./pages/Login",
+        "./pages/Register",
+        "agents.architecture_agent",
+        "agents.cto_supervisor",
+        "agents.planning_agent",
+        "agents.requirement_agent",
+        "agents.technology_agent",
+        "axios",
+        "bcrypt",
+        "bson",
+        "certifi",
+        "config",
+        "datetime",
+        "docx",
+        "dotenv",
+        "flask",
+        "flask_cors",
+        "flask_jwt_extended",
+        "google",
+        "google.genai",
+        "graph.state",
+        "graph.workflow",
+        "json",
+        "langgraph.graph",
+        "math",
+        "mermaid",
+        "models.cto_schemas",
+        "models.user",
+        "os",
+        "pathlib",
+        "pydantic",
+        "pymongo",
+        "pymupdf",
+        "pypdf",
+        "react",
+        "react-dom/client",
+        "react-router-dom",
+        "routes.auth",
+        "services.architecture_generator",
+        "services.architecture_recommender",
+        "services.database_schema_generator",
+        "services.decision_simulator",
+        "services.document_parser",
+        "services.dynamic_evaluator",
+        "services.er_diagram_generator",
+        "services.llm_service",
+        "services.mermaid_generator",
+        "services.planning_generator",
+        "services.requirement_validator",
+        "services.requirements_repository",
+        "services.scheduling_optimizer",
+        "services.task_assignment",
+        "services.technology_discovery",
+        "services.technologyevaluator",
+        "stat",
+        "tempfile",
+        "time",
+        "typing",
+        "zipfile"
+      ],
+      "module_dependencies": [
+        {
+          "import": "config",
+          "source": "CTO_major/backend/app.py",
+          "target": "CTO_major/backend/config.py"
+        },
+        {
+          "import": "graph.workflow",
+          "source": "CTO_major/backend/app.py",
+          "target": "CTO_major/backend/graph/workflow.py"
+        },
+        {
+          "import": "routes.auth",
+          "source": "CTO_major/backend/app.py",
+          "target": "CTO_major/backend/routes/auth.py"
+        },
+        {
+          "import": "services.decision_simulator",
+          "source": "CTO_major/backend/app.py",
+          "target": "CTO_major/backend/services/decision_simulator.py"
+        },
+        {
+          "import": "config",
+          "source": "CTO_major/backend/list_models.py",
+          "target": "CTO_major/backend/config.py"
+        },
+        {
+          "import": "graph.state",
+          "source": "CTO_major/backend/test_agent_state.py",
+          "target": "CTO_major/backend/graph/state.py"
+        },
+        {
+          "import": "services.architecture_generator",
+          "source": "CTO_major/backend/test_architecture_generator.py",
+          "target": "CTO_major/backend/services/architecture_generator.py"
+        },
+        {
+          "import": "services.architecture_recommender",
+          "source": "CTO_major/backend/test_architecture_recommender.py",
+          "target": "CTO_major/backend/services/architecture_recommender.py"
+        },
+        {
+          "import": "agents.cto_supervisor",
+          "source": "CTO_major/backend/test_cto_supervisor.py",
+          "target": "CTO_major/backend/agents/cto_supervisor.py"
+        },
+        {
+          "import": "services.architecture_generator",
+          "source": "CTO_major/backend/test_database_schema.py",
+          "target": "CTO_major/backend/services/architecture_generator.py"
+        },
+        {
+          "import": "services.database_schema_generator",
+          "source": "CTO_major/backend/test_database_schema.py",
+          "target": "CTO_major/backend/services/database_schema_generator.py"
+        },
+        {
+          "import": "services.er_diagram_generator",
+          "source": "CTO_major/backend/test_er_diagram.py",
+          "target": "CTO_major/backend/services/er_diagram_generator.py"
+        },
+        {
+          "import": "services.llm_service",
+          "source": "CTO_major/backend/test_llm.py",
+          "target": "CTO_major/backend/services/llm_service.py"
+        },
+        {
+          "import": "services.architecture_generator",
+          "source": "CTO_major/backend/test_mermaid_generator.py",
+          "target": "CTO_major/backend/services/architecture_generator.py"
+        },
+        {
+          "import": "services.mermaid_generator",
+          "source": "CTO_major/backend/test_mermaid_generator.py",
+          "target": "CTO_major/backend/services/mermaid_generator.py"
+        },
+        {
+          "import": "services.document_parser",
+          "source": "CTO_major/backend/test_mongodb_storage.py",
+          "target": "CTO_major/backend/services/document_parser.py"
+        },
+        {
+          "import": "services.llm_service",
+          "source": "CTO_major/backend/test_mongodb_storage.py",
+          "target": "CTO_major/backend/services/llm_service.py"
+        },
+        {
+          "import": "services.requirements_repository",
+          "source": "CTO_major/backend/test_mongodb_storage.py",
+          "target": "CTO_major/backend/services/requirements_repository.py"
+        },
+        {
+          "import": "graph.workflow",
+          "source": "CTO_major/backend/test_multi_agent.py",
+          "target": "CTO_major/backend/graph/workflow.py"
+        },
+        {
+          "import": "services.document_parser",
+          "source": "CTO_major/backend/test_parser.py",
+          "target": "CTO_major/backend/services/document_parser.py"
+        },
+        {
+          "import": "services.architecture_recommender",
+          "source": "CTO_major/backend/test_phase3.py",
+          "target": "CTO_major/backend/services/architecture_recommender.py"
+        },
+        {
+          "import": "services.dynamic_evaluator",
+          "source": "CTO_major/backend/test_phase3.py",
+          "target": "CTO_major/backend/services/dynamic_evaluator.py"
+        },
+        {
+          "import": "services.technology_discovery",
+          "source": "CTO_major/backend/test_phase3.py",
+          "target": "CTO_major/backend/services/technology_discovery.py"
+        },
+        {
+          "import": "agents.planning_agent",
+          "source": "CTO_major/backend/test_planning_agent.py",
+          "target": "CTO_major/backend/agents/planning_agent.py"
+        },
+        {
+          "import": "agents.requirement_agent",
+          "source": "CTO_major/backend/test_requirement_agent.py",
+          "target": "CTO_major/backend/agents/requirement_agent.py"
+        },
+        {
+          "import": "models.cto_schemas",
+          "source": "CTO_major/backend/test_task_assignment.py",
+          "target": "CTO_major/backend/models/cto_schemas.py"
+        },
+        {
+          "import": "services.task_assignment",
+          "source": "CTO_major/backend/test_task_assignment.py",
+          "target": "CTO_major/backend/services/task_assignment.py"
+        },
+        {
+          "import": "agents.technology_agent",
+          "source": "CTO_major/backend/test_technology_agent.py",
+          "target": "CTO_major/backend/agents/technology_agent.py"
+        },
+        {
+          "import": "services.dynamic_evaluator",
+          "source": "CTO_major/backend/test_technology_discovery.py",
+          "target": "CTO_major/backend/services/dynamic_evaluator.py"
+        },
+        {
+          "import": "services.technology_discovery",
+          "source": "CTO_major/backend/test_technology_discovery.py",
+          "target": "CTO_major/backend/services/technology_discovery.py"
+        },
+        {
+          "import": "services.dynamic_evaluator",
+          "source": "CTO_major/backend/test_technology_evaluator.py",
+          "target": "CTO_major/backend/services/dynamic_evaluator.py"
+        },
+        {
+          "import": "services.technology_discovery",
+          "source": "CTO_major/backend/test_technology_evaluator.py",
+          "target": "CTO_major/backend/services/technology_discovery.py"
+        },
+        {
+          "import": "services.architecture_generator",
+          "source": "CTO_major/backend/agents/architecture_agent.py",
+          "target": "CTO_major/backend/services/architecture_generator.py"
+        },
+        {
+          "import": "services.database_schema_generator",
+          "source": "CTO_major/backend/agents/architecture_agent.py",
+          "target": "CTO_major/backend/services/database_schema_generator.py"
+        },
+        {
+          "import": "services.er_diagram_generator",
+          "source": "CTO_major/backend/agents/architecture_agent.py",
+          "target": "CTO_major/backend/services/er_diagram_generator.py"
+        },
+        {
+          "import": "services.mermaid_generator",
+          "source": "CTO_major/backend/agents/architecture_agent.py",
+          "target": "CTO_major/backend/services/mermaid_generator.py"
+        },
+        {
+          "import": "agents.planning_agent",
+          "source": "CTO_major/backend/agents/cto_supervisor.py",
+          "target": "CTO_major/backend/agents/planning_agent.py"
+        },
+        {
+          "import": "agents.requirement_agent",
+          "source": "CTO_major/backend/agents/cto_supervisor.py",
+          "target": "CTO_major/backend/agents/requirement_agent.py"
+        },
+        {
+          "import": "agents.technology_agent",
+          "source": "CTO_major/backend/agents/cto_supervisor.py",
+          "target": "CTO_major/backend/agents/technology_agent.py"
+        },
+        {
+          "import": "models.cto_schemas",
+          "source": "CTO_major/backend/agents/planning_agent.py",
+          "target": "CTO_major/backend/models/cto_schemas.py"
+        },
+        {
+          "import": "services.planning_generator",
+          "source": "CTO_major/backend/agents/planning_agent.py",
+          "target": "CTO_major/backend/services/planning_generator.py"
+        },
+        {
+          "import": "services.scheduling_optimizer",
+          "source": "CTO_major/backend/agents/planning_agent.py",
+          "target": "CTO_major/backend/services/scheduling_optimizer.py"
+        },
+        {
+          "import": "services.task_assignment",
+          "source": "CTO_major/backend/agents/planning_agent.py",
+          "target": "CTO_major/backend/services/task_assignment.py"
+        },
+        {
+          "import": "models.cto_schemas",
+          "source": "CTO_major/backend/agents/requirement_agent.py",
+          "target": "CTO_major/backend/models/cto_schemas.py"
+        },
+        {
+          "import": "services.llm_service",
+          "source": "CTO_major/backend/agents/requirement_agent.py",
+          "target": "CTO_major/backend/services/llm_service.py"
+        },
+        {
+          "import": "services.requirement_validator",
+          "source": "CTO_major/backend/agents/requirement_agent.py",
+          "target": "CTO_major/backend/services/requirement_validator.py"
+        },
+        {
+          "import": "models.cto_schemas",
+          "source": "CTO_major/backend/agents/technology_agent.py",
+          "target": "CTO_major/backend/models/cto_schemas.py"
+        },
+        {
+          "import": "services.dynamic_evaluator",
+          "source": "CTO_major/backend/agents/technology_agent.py",
+          "target": "CTO_major/backend/services/dynamic_evaluator.py"
+        },
+        {
+          "import": "services.technology_discovery",
+          "source": "CTO_major/backend/agents/technology_agent.py",
+          "target": "CTO_major/backend/services/technology_discovery.py"
+        },
+        {
+          "import": "agents.architecture_agent",
+          "source": "CTO_major/backend/graph/workflow.py",
+          "target": "CTO_major/backend/agents/architecture_agent.py"
+        },
+        {
+          "import": "agents.planning_agent",
+          "source": "CTO_major/backend/graph/workflow.py",
+          "target": "CTO_major/backend/agents/planning_agent.py"
+        },
+        {
+          "import": "agents.requirement_agent",
+          "source": "CTO_major/backend/graph/workflow.py",
+          "target": "CTO_major/backend/agents/requirement_agent.py"
+        },
+        {
+          "import": "agents.technology_agent",
+          "source": "CTO_major/backend/graph/workflow.py",
+          "target": "CTO_major/backend/agents/technology_agent.py"
+        },
+        {
+          "import": "graph.state",
+          "source": "CTO_major/backend/graph/workflow.py",
+          "target": "CTO_major/backend/graph/state.py"
+        },
+        {
+          "import": "config",
+          "source": "CTO_major/backend/models/user.py",
+          "target": "CTO_major/backend/config.py"
+        },
+        {
+          "import": "models.user",
+          "source": "CTO_major/backend/routes/auth.py",
+          "target": "CTO_major/backend/models/user.py"
+        },
+        {
+          "import": "services.planning_generator",
+          "source": "CTO_major/backend/services/decision_simulator.py",
+          "target": "CTO_major/backend/services/planning_generator.py"
+        },
+        {
+          "import": "services.technology_discovery",
+          "source": "CTO_major/backend/services/dynamic_evaluator.py",
+          "target": "CTO_major/backend/services/technology_discovery.py"
+        },
+        {
+          "import": "services.technologyevaluator",
+          "source": "CTO_major/backend/services/dynamic_evaluator.py",
+          "target": "CTO_major/backend/services/technologyevaluator.py"
+        },
+        {
+          "import": "config",
+          "source": "CTO_major/backend/services/llm_service.py",
+          "target": "CTO_major/backend/config.py"
+        },
+        {
+          "import": "config",
+          "source": "CTO_major/backend/services/planning_generator.py",
+          "target": "CTO_major/backend/config.py"
+        },
+        {
+          "import": "models.user",
+          "source": "CTO_major/backend/services/requirements_repository.py",
+          "target": "CTO_major/backend/models/user.py"
+        },
+        {
+          "import": "./components/DiagramDashboard",
+          "source": "CTO_major/frontend/src/App.jsx",
+          "target": "CTO_major/frontend/src/components/DiagramDashboard.jsx"
+        },
+        {
+          "import": "./components/ProtectedRoute",
+          "source": "CTO_major/frontend/src/App.jsx",
+          "target": "CTO_major/frontend/src/components/ProtectedRoute.jsx"
+        },
+        {
+          "import": "./pages/Dashboard",
+          "source": "CTO_major/frontend/src/App.jsx",
+          "target": "CTO_major/frontend/src/pages/Dashboard.jsx"
+        },
+        {
+          "import": "./pages/Login",
+          "source": "CTO_major/frontend/src/App.jsx",
+          "target": "CTO_major/frontend/src/pages/Login.jsx"
+        },
+        {
+          "import": "./pages/Register",
+          "source": "CTO_major/frontend/src/App.jsx",
+          "target": "CTO_major/frontend/src/pages/Register.jsx"
+        },
+        {
+          "import": "./App.jsx",
+          "source": "CTO_major/frontend/src/main.jsx",
+          "target": "CTO_major/frontend/src/App.jsx"
+        },
+        {
+          "import": "./context/AuthContext",
+          "source": "CTO_major/frontend/src/main.jsx",
+          "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+        },
+        {
+          "import": "./index.css",
+          "source": "CTO_major/frontend/src/main.jsx",
+          "target": "CTO_major/frontend/src/index.css"
+        },
+        {
+          "import": "./DiagramViewer",
+          "source": "CTO_major/frontend/src/components/DiagramDashboard.jsx",
+          "target": "CTO_major/frontend/src/components/DiagramViewer.jsx"
+        },
+        {
+          "import": "./DiagramViewer",
+          "source": "CTO_major/frontend/src/components/DiagramTest.jsx",
+          "target": "CTO_major/frontend/src/components/DiagramViewer.jsx"
+        },
+        {
+          "import": "../context/AuthContext",
+          "source": "CTO_major/frontend/src/components/ProtectedRoute.jsx",
+          "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+        },
+        {
+          "import": "../components/DiagramDashboard",
+          "source": "CTO_major/frontend/src/pages/Dashboard.jsx",
+          "target": "CTO_major/frontend/src/components/DiagramDashboard.jsx"
+        },
+        {
+          "import": "../context/AuthContext",
+          "source": "CTO_major/frontend/src/pages/Dashboard.jsx",
+          "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+        },
+        {
+          "import": "../context/AuthContext",
+          "source": "CTO_major/frontend/src/pages/Login.jsx",
+          "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+        },
+        {
+          "import": "../context/AuthContext",
+          "source": "CTO_major/frontend/src/pages/Register.jsx",
+          "target": "CTO_major/frontend/src/context/AuthContext.jsx"
+        }
+      ],
+      "modules": [
+        {
+          "classes": [],
+          "file": "CTO_major/backend/app.py",
+          "functions": [
+            "analyze_project",
+            "extract_srs_text",
+            "get_diagrams",
+            "home",
+            "inspect_project",
+            "inspect_project_zip",
+            "simulate_decision"
+          ],
+          "imports": [
+            "config",
+            "docx",
+            "flask",
+            "flask_cors",
+            "flask_jwt_extended",
+            "graph.workflow",
+            "json",
+            "os",
+            "pathlib",
+            "pypdf",
+            "routes.auth",
+            "services.decision_simulator",
+            "stat",
+            "tempfile",
+            "zipfile"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [
+            "Config"
+          ],
+          "file": "CTO_major/backend/config.py",
+          "functions": [],
+          "imports": [
+            "dotenv",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/list_models.py",
+          "functions": [],
+          "imports": [
+            "config",
+            "google"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_agent_state.py",
+          "functions": [],
+          "imports": [
+            "graph.state"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_architecture_generator.py",
+          "functions": [],
+          "imports": [
+            "json",
+            "services.architecture_generator"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_architecture_recommender.py",
+          "functions": [],
+          "imports": [
+            "json",
+            "services.architecture_recommender"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_cto_supervisor.py",
+          "functions": [],
+          "imports": [
+            "agents.cto_supervisor"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_database_schema.py",
+          "functions": [],
+          "imports": [
+            "json",
+            "services.architecture_generator",
+            "services.database_schema_generator"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_er_diagram.py",
+          "functions": [],
+          "imports": [
+            "json",
+            "services.er_diagram_generator"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_llm.py",
+          "functions": [],
+          "imports": [
+            "services.llm_service"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_mermaid_generator.py",
+          "functions": [],
+          "imports": [
+            "json",
+            "services.architecture_generator",
+            "services.mermaid_generator"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_mongodb.py",
+          "functions": [],
+          "imports": [
+            "certifi",
+            "dotenv",
+            "os",
+            "pymongo"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_mongodb_storage.py",
+          "functions": [],
+          "imports": [
+            "services.document_parser",
+            "services.llm_service",
+            "services.requirements_repository"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_multi_agent.py",
+          "functions": [],
+          "imports": [
+            "graph.workflow"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_parser.py",
+          "functions": [],
+          "imports": [
+            "services.document_parser"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_phase3.py",
+          "functions": [
+            "run_phase3"
+          ],
+          "imports": [
+            "json",
+            "services.architecture_recommender",
+            "services.dynamic_evaluator",
+            "services.technology_discovery"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_planning_agent.py",
+          "functions": [],
+          "imports": [
+            "agents.planning_agent"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_requirement_agent.py",
+          "functions": [],
+          "imports": [
+            "agents.requirement_agent"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_task_assignment.py",
+          "functions": [],
+          "imports": [
+            "models.cto_schemas",
+            "services.task_assignment"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_technology_agent.py",
+          "functions": [],
+          "imports": [
+            "agents.technology_agent"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_technology_discovery.py",
+          "functions": [],
+          "imports": [
+            "services.dynamic_evaluator",
+            "services.technology_discovery"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/test_technology_evaluator.py",
+          "functions": [],
+          "imports": [
+            "services.dynamic_evaluator",
+            "services.technology_discovery"
+          ],
+          "is_test_file": true,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/agents/architecture_agent.py",
+          "functions": [
+            "architecture_agent"
+          ],
+          "imports": [
+            "services.architecture_generator",
+            "services.database_schema_generator",
+            "services.er_diagram_generator",
+            "services.mermaid_generator"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/agents/cto_supervisor.py",
+          "functions": [
+            "cto_supervisor"
+          ],
+          "imports": [
+            "agents.planning_agent",
+            "agents.requirement_agent",
+            "agents.technology_agent"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/agents/planning_agent.py",
+          "functions": [
+            "planning_agent"
+          ],
+          "imports": [
+            "models.cto_schemas",
+            "services.planning_generator",
+            "services.scheduling_optimizer",
+            "services.task_assignment"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/agents/requirement_agent.py",
+          "functions": [
+            "requirement_agent",
+            "validate_requirements"
+          ],
+          "imports": [
+            "models.cto_schemas",
+            "services.llm_service",
+            "services.requirement_validator"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/agents/technology_agent.py",
+          "functions": [
+            "call_with_retry",
+            "technology_agent"
+          ],
+          "imports": [
+            "models.cto_schemas",
+            "services.dynamic_evaluator",
+            "services.technology_discovery",
+            "time"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/agents/__init__.py",
+          "functions": [],
+          "imports": [],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [
+            "CTOState"
+          ],
+          "file": "CTO_major/backend/graph/state.py",
+          "functions": [],
+          "imports": [
+            "typing"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/graph/workflow.py",
+          "functions": [
+            "route_after_architecture",
+            "route_after_requirements",
+            "route_after_technology",
+            "run_cto_workflow"
+          ],
+          "imports": [
+            "agents.architecture_agent",
+            "agents.planning_agent",
+            "agents.requirement_agent",
+            "agents.technology_agent",
+            "graph.state",
+            "langgraph.graph"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/graph/__init__.py",
+          "functions": [],
+          "imports": [],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [
+            "DeveloperProfile",
+            "DeveloperTeam",
+            "DevelopmentPhase",
+            "PlanningOutput",
+            "RequirementItem",
+            "RequirementOutput",
+            "TaskAssignment",
+            "TechnologyOutput",
+            "TechnologyRanking"
+          ],
+          "file": "CTO_major/backend/models/cto_schemas.py",
+          "functions": [],
+          "imports": [
+            "pydantic",
+            "typing"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/models/user.py",
+          "functions": [
+            "create_user",
+            "find_user_by_email",
+            "find_user_by_id",
+            "verify_password"
+          ],
+          "imports": [
+            "bcrypt",
+            "bson",
+            "config",
+            "pymongo"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/routes/auth.py",
+          "functions": [
+            "login",
+            "me",
+            "register"
+          ],
+          "imports": [
+            "bson",
+            "flask",
+            "flask_jwt_extended",
+            "models.user"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/architecture_generator.py",
+          "functions": [
+            "generate_architecture"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "google.genai",
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/architecture_recommender.py",
+          "functions": [
+            "recommend_architecture"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "google.genai",
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/database_schema_generator.py",
+          "functions": [
+            "generate_database_schema"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "google.genai",
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/decision_simulator.py",
+          "functions": [
+            "simulate_project_decision"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "json",
+            "os",
+            "services.planning_generator"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/document_parser.py",
+          "functions": [
+            "extract_text_from_docx",
+            "extract_text_from_file",
+            "extract_text_from_pdf"
+          ],
+          "imports": [
+            "docx",
+            "os",
+            "pymupdf"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/dynamic_evaluator.py",
+          "functions": [
+            "evaluate_discovered_technologies",
+            "generate_evaluation_with_retry"
+          ],
+          "imports": [
+            "json",
+            "services.technology_discovery",
+            "services.technologyevaluator",
+            "time"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/er_diagram_generator.py",
+          "functions": [
+            "generate_er_diagram"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "google.genai",
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/llm_service.py",
+          "functions": [
+            "analyze_requirements"
+          ],
+          "imports": [
+            "config",
+            "google",
+            "json",
+            "time"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/mermaid_generator.py",
+          "functions": [
+            "generate_mermaid_diagrams"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/planning_generator.py",
+          "functions": [
+            "generate_adaptive_project_plan",
+            "generate_project_plan"
+          ],
+          "imports": [
+            "config",
+            "google",
+            "json",
+            "time"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/requirements_repository.py",
+          "functions": [
+            "save_requirement_analysis"
+          ],
+          "imports": [
+            "datetime",
+            "models.user"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/requirement_validator.py",
+          "functions": [
+            "validate_project_requirements"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "google.genai",
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/scheduling_optimizer.py",
+          "functions": [
+            "optimize_schedule"
+          ],
+          "imports": [
+            "math"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/task_assignment.py",
+          "functions": [
+            "assign_tasks_to_developers",
+            "normalize_skills"
+          ],
+          "imports": [],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/technologyevaluator.py",
+          "functions": [
+            "calculate_score",
+            "load_criteria"
+          ],
+          "imports": [
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/technology_discovery.py",
+          "functions": [
+            "discover_technologies"
+          ],
+          "imports": [
+            "dotenv",
+            "google",
+            "json",
+            "os"
+          ],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/backend/services/__init__.py",
+          "functions": [],
+          "imports": [],
+          "is_test_file": false,
+          "language": ".py"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/postcss.config.js",
+          "functions": [],
+          "imports": [],
+          "is_test_file": false,
+          "language": ".js"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/tailwind.config.js",
+          "functions": [],
+          "imports": [],
+          "is_test_file": false,
+          "language": ".js"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/App.jsx",
+          "functions": [
+            "App"
+          ],
+          "imports": [
+            "./components/DiagramDashboard",
+            "./components/ProtectedRoute",
+            "./pages/Dashboard",
+            "./pages/Login",
+            "./pages/Register",
+            "react",
+            "react-router-dom"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/main.jsx",
+          "functions": [],
+          "imports": [
+            "./App.jsx",
+            "./context/AuthContext",
+            "./index.css",
+            "react",
+            "react-dom/client",
+            "react-router-dom"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/components/DiagramDashboard.jsx",
+          "functions": [
+            "DiagramDashboard"
+          ],
+          "imports": [
+            "./DiagramViewer",
+            "react"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/components/DiagramTest.jsx",
+          "functions": [
+            "DiagramTest"
+          ],
+          "imports": [
+            "./DiagramViewer",
+            "react"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/components/DiagramViewer.jsx",
+          "functions": [
+            "DiagramViewer",
+            "renderDiagram"
+          ],
+          "imports": [
+            "mermaid",
+            "react"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/components/ProtectedRoute.jsx",
+          "functions": [
+            "ProtectedRoute"
+          ],
+          "imports": [
+            "../context/AuthContext",
+            "react",
+            "react-router-dom"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/context/AuthContext.jsx",
+          "functions": [
+            "AuthProvider",
+            "loadUser",
+            "login",
+            "logout",
+            "register",
+            "useAuth"
+          ],
+          "imports": [
+            "axios",
+            "react"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/pages/Dashboard.jsx",
+          "functions": [
+            "Dashboard",
+            "Metric",
+            "SectionTitle",
+            "StatusPill",
+            "analyzeProject",
+            "askShortcut",
+            "goTo",
+            "handleLogout",
+            "runSimulation"
+          ],
+          "imports": [
+            "../components/DiagramDashboard",
+            "../context/AuthContext",
+            "axios",
+            "react",
+            "react-router-dom"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/pages/Login.jsx",
+          "functions": [
+            "Login",
+            "handleSubmit"
+          ],
+          "imports": [
+            "../context/AuthContext",
+            "react",
+            "react-router-dom"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        },
+        {
+          "classes": [],
+          "file": "CTO_major/frontend/src/pages/Register.jsx",
+          "functions": [
+            "Register",
+            "handleSubmit"
+          ],
+          "imports": [
+            "../context/AuthContext",
+            "react",
+            "react-router-dom"
+          ],
+          "is_test_file": false,
+          "language": ".jsx"
+        }
+      ],
+      "parse_errors": [],
+      "production_file_count": 44,
+      "production_files": [
+        "CTO_major/backend/app.py",
+        "CTO_major/backend/config.py",
+        "CTO_major/backend/list_models.py",
+        "CTO_major/backend/agents/architecture_agent.py",
+        "CTO_major/backend/agents/cto_supervisor.py",
+        "CTO_major/backend/agents/planning_agent.py",
+        "CTO_major/backend/agents/requirement_agent.py",
+        "CTO_major/backend/agents/technology_agent.py",
+        "CTO_major/backend/agents/__init__.py",
+        "CTO_major/backend/graph/state.py",
+        "CTO_major/backend/graph/workflow.py",
+        "CTO_major/backend/graph/__init__.py",
+        "CTO_major/backend/models/cto_schemas.py",
+        "CTO_major/backend/models/user.py",
+        "CTO_major/backend/routes/auth.py",
+        "CTO_major/backend/services/architecture_generator.py",
+        "CTO_major/backend/services/architecture_recommender.py",
+        "CTO_major/backend/services/database_schema_generator.py",
+        "CTO_major/backend/services/decision_simulator.py",
+        "CTO_major/backend/services/document_parser.py",
+        "CTO_major/backend/services/dynamic_evaluator.py",
+        "CTO_major/backend/services/er_diagram_generator.py",
+        "CTO_major/backend/services/llm_service.py",
+        "CTO_major/backend/services/mermaid_generator.py",
+        "CTO_major/backend/services/planning_generator.py",
+        "CTO_major/backend/services/requirements_repository.py",
+        "CTO_major/backend/services/requirement_validator.py",
+        "CTO_major/backend/services/scheduling_optimizer.py",
+        "CTO_major/backend/services/task_assignment.py",
+        "CTO_major/backend/services/technologyevaluator.py",
+        "CTO_major/backend/services/technology_discovery.py",
+        "CTO_major/backend/services/__init__.py",
+        "CTO_major/frontend/postcss.config.js",
+        "CTO_major/frontend/tailwind.config.js",
+        "CTO_major/frontend/src/App.jsx",
+        "CTO_major/frontend/src/main.jsx",
+        "CTO_major/frontend/src/components/DiagramDashboard.jsx",
+        "CTO_major/frontend/src/components/DiagramTest.jsx",
+        "CTO_major/frontend/src/components/DiagramViewer.jsx",
+        "CTO_major/frontend/src/components/ProtectedRoute.jsx",
+        "CTO_major/frontend/src/context/AuthContext.jsx",
+        "CTO_major/frontend/src/pages/Dashboard.jsx",
+        "CTO_major/frontend/src/pages/Login.jsx",
+        "CTO_major/frontend/src/pages/Register.jsx"
+      ],
+      "test_file_count": 19,
+      "test_files": [
+        "CTO_major/backend/test_agent_state.py",
+        "CTO_major/backend/test_architecture_generator.py",
+        "CTO_major/backend/test_architecture_recommender.py",
+        "CTO_major/backend/test_cto_supervisor.py",
+        "CTO_major/backend/test_database_schema.py",
+        "CTO_major/backend/test_er_diagram.py",
+        "CTO_major/backend/test_llm.py",
+        "CTO_major/backend/test_mermaid_generator.py",
+        "CTO_major/backend/test_mongodb.py",
+        "CTO_major/backend/test_mongodb_storage.py",
+        "CTO_major/backend/test_multi_agent.py",
+        "CTO_major/backend/test_parser.py",
+        "CTO_major/backend/test_phase3.py",
+        "CTO_major/backend/test_planning_agent.py",
+        "CTO_major/backend/test_requirement_agent.py",
+        "CTO_major/backend/test_task_assignment.py",
+        "CTO_major/backend/test_technology_agent.py",
+        "CTO_major/backend/test_technology_discovery.py",
+        "CTO_major/backend/test_technology_evaluator.py"
+      ],
+      "total_lines": 3910,
+      "total_source_files": 63
+    },
+    "technology_analysis": {
+      "dependencies": [
+        "@vitejs/plugin-react",
+        "autoprefixer",
+        "axios",
+        "bcrypt",
+        "flask",
+        "flask-cors",
+        "flask-jwt-extended",
+        "mermaid",
+        "postcss",
+        "pymongo",
+        "pypdf",
+        "python-docx",
+        "python-dotenv",
+        "react",
+        "react-dom",
+        "react-router-dom",
+        "tailwindcss",
+        "vite"
+      ],
+      "dependency_manifests": [
+        "requirements.txt",
+        "package.json"
+      ],
+      "detected_technologies": [
+        "Axios",
+        "Flask",
+        "MongoDB",
+        "React",
+        "Vite"
+      ],
+      "programming_languages": {
+        "JavaScript": 2,
+        "JavaScript (React)": 10,
+        "Python": 51
+      }
+    },
+    "total_files": 74
+  }
+}

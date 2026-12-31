@@ -1,0 +1,136 @@
+{
+    "database_name": "student_management_db",
+    "database_type": "PostgreSQL",
+    "tables": [
+        {
+            "table_name": "users",
+            "description": "Stores authentication and profile information for all system users.",
+            "columns": [
+                {
+                    "column_name": "user_id",
+                    "data_type": "UUID",
+                    "primary_key": true,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": true
+                },
+                {
+                    "column_name": "username",
+                    "data_type": "VARCHAR(50)",
+                    "primary_key": false,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": true
+                },
+                {
+                    "column_name": "email",
+                    "data_type": "VARCHAR(255)",
+                    "primary_key": false,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": true
+                },
+                {
+                    "column_name": "role",
+                    "data_type": "VARCHAR(20)",
+                    "primary_key": false,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": false
+                }
+            ],
+            "indexes": [
+                "idx_users_email"
+            ]
+        },
+        {
+            "table_name": "students",
+            "description": "Stores specific student profile details.",
+            "columns": [
+                {
+                    "column_name": "student_id",
+                    "data_type": "UUID",
+                    "primary_key": true,
+                    "foreign_key": "users(user_id)",
+                    "nullable": false,
+                    "unique": true
+                },
+                {
+                    "column_name": "full_name",
+                    "data_type": "VARCHAR(100)",
+                    "primary_key": false,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": false
+                }
+            ],
+            "indexes": []
+        },
+        {
+            "table_name": "marks",
+            "description": "Stores academic marks for students.",
+            "columns": [
+                {
+                    "column_name": "mark_id",
+                    "data_type": "SERIAL",
+                    "primary_key": true,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": true
+                },
+                {
+                    "column_name": "student_id",
+                    "data_type": "UUID",
+                    "primary_key": false,
+                    "foreign_key": "students(student_id)",
+                    "nullable": false,
+                    "unique": false
+                },
+                {
+                    "column_name": "subject_name",
+                    "data_type": "VARCHAR(100)",
+                    "primary_key": false,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": false
+                },
+                {
+                    "column_name": "score",
+                    "data_type": "DECIMAL(5,2)",
+                    "primary_key": false,
+                    "foreign_key": null,
+                    "nullable": false,
+                    "unique": false
+                }
+            ],
+            "indexes": [
+                "idx_marks_student_id"
+            ]
+        }
+    ],
+    "relationships": [
+        {
+            "from_table": "students",
+            "to_table": "users",
+            "relationship_type": "One-to-One",
+            "description": "Every student is a user in the system."
+        },
+        {
+            "from_table": "marks",
+            "to_table": "students",
+            "relationship_type": "One-to-Many",
+            "description": "A student can have multiple subject marks."
+        }
+    ],
+    "design_decisions": [
+        "Used UUID for primary keys to support distributed microservices architecture.",
+        "Separated user authentication data from student profile data to support role-based access control.",
+        "Used DECIMAL for marks to ensure precision for academic grading.",
+        "Indexed foreign keys to optimize join performance for report generation."
+    ],
+    "assumptions": [
+        "IdentityServer4 manages password hashes externally, so they are not stored in the database.",
+        "The reporting service will perform read-only queries against the marks table.",
+        "The system supports only two roles: 'Student' and 'Admin'."
+    ]
+}

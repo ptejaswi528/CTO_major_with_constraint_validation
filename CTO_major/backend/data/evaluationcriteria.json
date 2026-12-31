@@ -1,0 +1,39 @@
+
+{
+  "criteria": [
+    {
+      "name": "performance",
+      "weight": 25,
+      "description": "Ability to handle requests efficiently"
+    },
+    {
+      "name": "scalability",
+      "weight": 20,
+      "description": "Ability to support increasing users and workloads"
+    },
+    {
+      "name": "security",
+      "weight": 20,
+      "description": "Security features and data protection"
+    },
+    {
+      "name": "development_complexity",
+      "weight": 15,
+      "description": "Ease and speed of development"
+    },
+    {
+      "name": "cost",
+      "weight": 10,
+      "description": "Development, deployment and maintenance cost"
+    },
+    {
+      "name": "integration",
+      "weight": 10,
+      "description": "Compatibility with other technologies"
+    }
+  ],
+  "rating_scale": {
+    "minimum": 1,
+    "maximum": 5
+  }
+}

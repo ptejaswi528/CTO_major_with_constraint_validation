@@ -1,0 +1,43 @@
+import React from "react";
+import { Link } from "react-router-dom";
+import PageHeader from "../components/PageHeader";
+import { useWorkspace } from "../context/WorkspaceContext";
+
+const tone = (value) => value === "critical" || value === "high" ? "bg-rose-50 text-rose-700" : value === "medium" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600";
+
+function RequirementGroup({ title, items = [] }) {
+  return <section className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="flex items-center justify-between"><h2 className="text-sm font-extrabold text-slate-900">{title}</h2><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">{items.length}</span></div>
+    <div className="mt-4 space-y-3">{items.map((item, index) => <article key={item.id || index} className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-extrabold text-violet-700">{item.id || `REQ-${index + 1}`}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${tone(String(item.priority || "medium").toLowerCase())}`}>{item.priority || "Medium priority"}</span></div>
+      <p className="mt-2 text-sm leading-6 text-slate-700">{item.description || item}</p>
+      {item.acceptance_criteria?.length > 0 && <div className="mt-3 border-t border-slate-200 pt-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Acceptance criteria</p><ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-600">{item.acceptance_criteria.map((criterion, i) => <li key={i}>{criterion}</li>)}</ul></div>}
+    </article>)}{!items.length && <p className="text-xs text-slate-400">No requirements were extracted in this category.</p>}</div>
+  </section>;
+}
+
+export default function Requirements() {
+  const { analysis } = useWorkspace();
+  const req = analysis?.requirements || {};
+  const validation = analysis?.validation_result || {};
+  if (!analysis) return <><PageHeader title="Requirement analysis" description="Review the requirements extracted and validated from your SRS." /><div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><p className="font-bold text-slate-800">No SRS analysis loaded</p><p className="mt-2 text-sm text-slate-500">Start a project analysis or reopen one from History.</p><Link to="/new-project" className="mt-4 inline-flex rounded-xl bg-violet-600 px-4 py-3 text-xs font-bold text-white">Start analysis →</Link></div></>;
+  const findings = validation.findings || [];
+  return <div className="space-y-5">
+    <PageHeader title="Requirement intelligence" description="A structured view of what the SRS asks for, what is unclear, and what should be improved before implementation." />
+    <section className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Project under review</p><h2 className="mt-1 text-xl font-extrabold text-slate-900">{req.project_name || "Untitled project"}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{validation.overall_assessment || "Requirements have been extracted from the submitted SRS. Review the catalogue and validation findings below."}</p></section>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {[["Quality indicator", `${validation.quality_score ?? "—"}/100`], ["Functional", req.functional_requirements?.length || 0], ["Non-functional", req.non_functional_requirements?.length || 0], ["Review findings", findings.length]].map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-2 text-2xl font-extrabold text-slate-900">{value}</p></div>)}
+    </section>
+    <div className="grid gap-4 xl:grid-cols-2"><RequirementGroup title="Functional requirements" items={req.functional_requirements || []} /><RequirementGroup title="Non-functional requirements" items={req.non_functional_requirements || []} /></div>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-extrabold text-slate-900">CTO validation review</h2><p className="mt-1 text-xs text-slate-500">Findings are observations about the submitted SRS, not proof of defects in a built system.</p></div><span className={`rounded-full px-3 py-1.5 text-[10px] font-extrabold uppercase ${tone(validation.validation_status === "incomplete" ? "high" : validation.validation_status === "needs_improvement" ? "medium" : "low")}`}>{(validation.validation_status || "not assessed").replaceAll("_", " ")}</span></div>
+      {validation.score_explanation && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">{validation.score_explanation}</p>}
+      {validation.strengths?.length > 0 && <div className="mt-4"><h3 className="text-xs font-bold text-emerald-700">What is already clear</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-600">{validation.strengths.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
+      <div className="mt-4 space-y-3">{findings.map((finding,i)=><article key={i} className="rounded-xl border border-slate-100 p-4"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold capitalize text-slate-800">{finding.category || "Review"}</span><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${tone(String(finding.severity || "low").toLowerCase())}`}>{finding.severity || "Info"}</span>{finding.affected_requirement_ids?.length > 0 && <span className="text-[10px] text-slate-400">Affects {finding.affected_requirement_ids.join(", ")}</span>}</div><p className="mt-2 text-sm leading-6 text-slate-700">{finding.description}</p>{finding.recommendation && <p className="mt-2 rounded-lg bg-violet-50 p-3 text-xs leading-5 text-violet-900"><strong>Suggested action:</strong> {finding.recommendation}</p>}</article>)}{!findings.length && <p className="rounded-xl bg-emerald-50 p-4 text-xs text-emerald-800">No significant validation findings were returned. Confirm the requirements with stakeholders before implementation.</p>}</div>
+    </section>
+    <div className="grid gap-4 xl:grid-cols-2">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-sm font-extrabold text-slate-900">Potential gaps to define</h2><div className="mt-3 space-y-3">{(validation.missing_requirements || []).map((item,i)=><div key={i} className="border-b border-slate-100 pb-3 last:border-0"><p className="text-xs font-semibold text-slate-800">{item.description}</p><p className="mt-1 text-xs leading-5 text-slate-500">{item.reason}</p><span className="mt-2 inline-block text-[10px] font-bold uppercase text-amber-700">{item.priority || "Review"} priority</span></div>)}{!validation.missing_requirements?.length && <p className="text-xs text-slate-400">No potential gaps listed.</p>}</div></section>
+      <section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-sm font-extrabold text-slate-900">Suggested improvements</h2><div className="mt-3 space-y-3">{(validation.suggested_requirements || []).map((item,i)=><div key={i} className="border-b border-slate-100 pb-3 last:border-0"><p className="text-xs font-bold text-violet-700">{item.id || `SUG${i+1}`} · Proposal</p><p className="mt-1 text-xs leading-5 text-slate-700">{item.description}</p><p className="mt-1 text-xs leading-5 text-slate-500">{item.reason}</p></div>)}{!validation.suggested_requirements?.length && <p className="text-xs text-slate-400">No additional requirements suggested.</p>}</div></section>
+    </div>
+    {(validation.clarification_questions?.length > 0 || validation.next_steps?.length > 0) && <section className="grid gap-4 xl:grid-cols-2"><div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-sm font-extrabold text-slate-900">Questions for the project owner</h2><ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-5 text-slate-600">{(validation.clarification_questions || []).map((q,i)=><li key={i}>{q}</li>)}</ol></div><div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-sm font-extrabold text-slate-900">Recommended next steps</h2><ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-5 text-slate-600">{(validation.next_steps || []).map((q,i)=><li key={i}>{q}</li>)}</ol></div></section>}
+  </div>;
+}
