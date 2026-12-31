@@ -46,8 +46,7 @@ CORS(
             "origins": [
                 "http://localhost:5173",
                 "http://127.0.0.1:5173",
-                "https://ai-9fvvsu4a7-ai-cto1.vercel.app",
-                "https://ai-bixxfllt2-ai-cto1.vercel.app"
+                "https://aicto-eosin.vercel.app"
             ]
         }
     },
@@ -55,7 +54,6 @@ CORS(
     methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"]
 )
-
 jwt=JWTManager(app)
 app.register_blueprint(auth_bp,url_prefix="/api/auth")
 
