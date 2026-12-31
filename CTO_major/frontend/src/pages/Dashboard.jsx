@@ -4,8 +4,7 @@ import axios from "axios";
 import PageHeader from "../components/PageHeader";
 import { useAuth } from "../context/AuthContext";
 import { useWorkspace } from "../context/WorkspaceContext";
-
-const API = "http://127.0.0.1:5000/api";
+import API_BASE_URL from "../config";
 const typeName = { srs_analysis: "Requirements analysis", repository_analysis: "Repository inspection", simulation: "What-if simulation", cto_chat: "CTO conversation" };
 const shortcuts = [
   { title: "Start a project", detail: "Turn an SRS or written idea into validated requirements, technology choices and an implementation plan.", to: "/new-project", icon: "＋" },
@@ -22,7 +21,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    axios.get(`${API}/cto/history`).then((response) => { if (active) setHistory(response.data.items || []); })
+    axios.get(`${API_BASE_URL}/cto/history`).then((response) => { if (active) setHistory(response.data.items || []); })
       .catch((error) => { if (active) setHistoryError(error.response?.data?.error || "History is temporarily unavailable."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

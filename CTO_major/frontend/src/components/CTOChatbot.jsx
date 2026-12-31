@@ -4,8 +4,7 @@ import axios from "axios";
 import { useWorkspace } from "../context/WorkspaceContext";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-
-const API = "http://127.0.0.1:5000/api";
+import API_BASE_URL from "../config";
 
 const welcome = {
   role: "assistant",
@@ -132,7 +131,7 @@ export default function CTOChatbot({ projectContext }) {
 
     try {
       const response = await axios.post(
-        `${API}/cto/chat`,
+        `${API_BASE_URL}/cto/chat`,
         {
           message,
           history,

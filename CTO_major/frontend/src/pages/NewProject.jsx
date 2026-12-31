@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import axios from "axios";
 import PageHeader from "../components/PageHeader";
 import { useWorkspace } from "../context/WorkspaceContext";
-const API = "http://127.0.0.1:5000/api";
+import API_BASE_URL from "../config";
 export default function NewProject() {
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
@@ -28,8 +28,8 @@ export default function NewProject() {
         form.append("currency", currency);
         form.append("deadline_days", deadlineDays);
         form.append("team_size", teamSize);
-        response = await axios.post(`${API}/cto/analyze-upload`, form);
-      } else response = await axios.post(`${API}/cto/analyze`, {
+        response = await axios.post(`${API_BASE_URL}/cto/analyze-upload`, form);
+      } else response = await axios.post(`${API_BASE_URL}/cto/analyze`, {
         srs_text: text, budget, currency, deadline_days: deadlineDays, team_size: teamSize
       });
       if (response.data.execution_status !== "planning_completed") throw new Error("The CTO workflow did not complete successfully.");

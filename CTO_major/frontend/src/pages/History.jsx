@@ -3,8 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import PageHeader from "../components/PageHeader";
 import { useWorkspace } from "../context/WorkspaceContext";
-
-const API = "http://127.0.0.1:5000/api";
+import API_BASE_URL from "../config";
 const labels = {
   srs_analysis: "Requirements analysis",
   repository_analysis: "Repository analysis",
@@ -26,7 +25,7 @@ export default function History() {
   const load = async () => {
     setLoading(true); setError("");
     try {
-      const response = await axios.get(`${API}/cto/history`);
+      const response = await axios.get(`${API_BASE_URL}/cto/history`);
       setItems(response.data.items || []);
     } catch (e) {
       setError(e.response?.data?.error || "Could not load history. Check your backend and MongoDB connection.");

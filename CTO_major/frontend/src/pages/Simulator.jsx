@@ -3,7 +3,7 @@ import axios from "axios";
 import { Link } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
 import { useWorkspace } from "../context/WorkspaceContext";
-
+import API_BASE_URL from "../config";
 const list = (items) => Array.isArray(items) ? items : [];
 function BulletSection({ title, items, empty = "No items returned." }) {
   return <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-sm font-extrabold text-slate-900">{title}</h3>{list(items).length ? <ul className="mt-3 list-disc space-y-2 pl-5 text-xs leading-5 text-slate-600">{items.map((item,i)=><li key={i}>{typeof item === "string" ? item : <><strong>{item.priority ? `${item.priority}: ` : ""}{item.action || item.risk || item.phase || ""}</strong>{item.reason || item.mitigation || item.impact || item.recommendation ? ` — ${item.reason || item.mitigation || item.impact || item.recommendation}` : ""}</>}</li>)}</ul> : <p className="mt-3 text-xs text-slate-400">{empty}</p>}</section>;
@@ -22,7 +22,7 @@ export default function Simulator() {
     if(Number(developers)<1 || Number(days)<1){setError("Team size and deadline must be at least 1.");return;}
     setLoading(true);setError("");
     try{
-      const response=await axios.post("http://127.0.0.1:5000/api/cto/simulate",{baseline:analysis,constraints:{developers:Number(developers),deadline_days:Number(days),budget}});
+      const response=await axios.post(`${API_BASE_URL}/api/cto/simulate`,{baseline:analysis,constraints:{developers:Number(developers),deadline_days:Number(days),budget}});
       setResult(response.data.simulation);setSimulation(response.data.simulation);
     }catch(e){setError(e.response?.data?.error||"Simulation failed. Check the backend log and try again.");}
     finally{setLoading(false);}
